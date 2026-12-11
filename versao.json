@@ -1,12 +1,21 @@
 {
  "tela": "2026-11-16.2",
- "plugin": "2026-12-11.2",
+ "plugin": "2026-12-11.3",
  "arquivos": [
   "etiquetas.html",
   "main.rb",
   "novidades.json"
  ],
  "notas": [
+  {
+   "tela": "2026-11-16.2",
+   "plugin": "2026-12-11.3",
+   "data": "11/12",
+   "titulo": "Plano só com o que está dentro da tela",
+   "itens": [
+    "O plano entra só com as peças que estão dentro da tela (e não ocultas). O PCF Label não pergunta mais \"Sim = só as da tela / Não = todas\": o que está fora da tela nunca entra. Para entrar tudo, enquadre tudo na tela antes de abrir."
+   ]
+  },
   {
    "tela": "2026-11-16.2",
    "plugin": "2026-12-11.2",
