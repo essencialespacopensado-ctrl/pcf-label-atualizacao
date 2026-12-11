@@ -1,12 +1,23 @@
 {
  "tela": "2026-11-16.2",
- "plugin": "2026-11-16.1",
+ "plugin": "2026-12-11.1",
  "arquivos": [
   "etiquetas.html",
   "main.rb",
   "novidades.json"
  ],
  "notas": [
+  {
+   "tela": "2026-11-16.2",
+   "plugin": "2026-12-11.1",
+   "data": "11/12",
+   "titulo": "Peças com rebaixo e peças tapadas não ficam mais de fora",
+   "itens": [
+    "Chapa com borda chanfrada e rebaixo (ex.: prateleira) não é mais descartada: entra no plano com o rebaixo destacado, do lado do rebaixo. Antes a peça inteira sumia, sem aviso.",
+    "Tudo o que está dentro da tela e não está oculto entra no plano, mesmo tapado da câmera por outra coisa (ex.: estrutura de sobra atrás do revestimento). Só fica de fora o que está oculto ou fora da tela (aí o PCF Label pergunta, como antes).",
+    "Para valer num plano já feito, refaça o plano."
+   ]
+  },
   {
    "tela": "2026-11-16.2",
    "plugin": "2026-11-16.1",
