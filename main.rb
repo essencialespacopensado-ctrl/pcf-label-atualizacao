@@ -261,8 +261,24 @@ module PCFLabel
         a_tot = info.sum { |x| x[:area] }
         a_torta = info.select { |x| c = (x[:n] % nesp).abs; c > 0.02 && c < 0.98 }.sum { |x| x[:area] }
         if a_tot > 0 && a_torta / a_tot > 0.03
-          (@descartes ||= []) << "#{nome.empty? ? 'objeto sem nome' : nome}: não é plano (tem partes curvas/inclinadas)"
-          next
+          # Paulo 11/12: prateleira com borda chanfrada + rebaixo era jogada fora aqui (a peça sumia do plano com o rebaixo junto).
+          # CHAPA com chanfro continua sendo chapa: as duas faces de fora existem, são parecidas, e o chanfro é pequeno perto delas.
+          # Ferragem/caixinha/peça torneada (faces de fora pequenas ou só de um lado) continua fora.
+          chapa_chanfrada = begin
+            parc = info.select { |x| (x[:n] % nesp).abs > 0.999 }
+            dnc = ->(x) { q = x[:pts][0]; q.x * nesp.x + q.y * nesp.y + q.z * nesp.z }
+            loc, hic = parc.map { |x| dnc.(x) }.minmax
+            a_lo = parc.select { |x| (dnc.(x) - loc).abs < 0.3.mm }.sum { |x| x[:area] }
+            a_hi = parc.select { |x| (dnc.(x) - hic).abs < 0.3.mm }.sum { |x| x[:area] }
+            menor, maior = [a_lo, a_hi].minmax
+            esp >= 2.5 && esp <= 60 && maior > 0 && menor >= maior * 0.5 && a_torta <= menor * 0.25
+          rescue StandardError
+            false
+          end
+          unless chapa_chanfrada
+            (@descartes ||= []) << "#{nome.empty? ? 'objeto sem nome' : nome}: não é plano (tem partes curvas/inclinadas)"
+            next
+          end
         end
         fi = info.select { |x| (x[:n] % nesp).abs > 0.999 }.max_by { |x| x[:area] }
         # a face de referência tem que ser uma das duas de FORA da chapa. Fundo de rebaixo de borda (moldura) tem o mesmo contorno
@@ -1941,7 +1957,7 @@ module PCFLabel
   end
 
   # ---- atualização automática: arquivos novos na pasta do Dropbox "PCF Label\atualizacao" ----
-  PLUGIN_VERSAO = '2026-11-16.1'
+  PLUGIN_VERSAO = '2026-12-11.1'
   BARRA = 'PCF'   # uma barra só: ferramentas + PCF Label
   # ícone do botão: icones/<nome>.svg (vem pela atualização); sem ele, o .png antigo
   def self.por_icone(cmd, nome, png_antigo)
@@ -2382,8 +2398,8 @@ module PCFLabel
       end
     end   # deixa a tela de carregamento aparecer antes do trabalho pesado
   end
-  # peça "na tela": o olhar da câmera realmente a atinge em algum ponto da janela (raio de visão do próprio SketchUp,
-  # já respeitando corte de seção, objetos ocultos da cena e o que está na frente). Só enquadrar não basta.
+  # peça "na tela": está dentro da janela (enquadrada) e não foi cortada por um corte de seção ativo. Peça oculta nem chega
+  # aqui (a leitura já pula). Estar tapada por outra coisa NÃO tira a peça (Paulo 11/12).
   def self.na_tela?(m, skpath)
     view = m.active_view
     cam = view.camera
@@ -2422,25 +2438,9 @@ module PCFLabel
     end
     x0 = [xs.min, 0.0].max; x1 = [xs.max, w].min; y0 = [ys.min, 0.0].max; y1 = [ys.max, h].min
     return false if x0 > x1 || y0 > y1          # fora da janela
-    # grade de raios dentro do retângulo projetado: basta um atingir a peça
-    n = 9
-    pts = []
-    (0..n).each { |i| (0..n).each { |j| pts << [x0 + (x1 - x0) * i / n.to_f, y0 + (y1 - y0) * j / n.to_f] } }
-    # linha de corte desenhada na frente da peça (recorte orgânico, moldura…) e linhas do Dinabox não tapam a peça: o raio passa por elas
-    transparente = lambda do |cam|
-      cam.any? { |e| (e.respond_to?(:get_attribute) && e.get_attribute('pcf', 'tipo') == 'linha_corte') || (e.respond_to?(:definition) && e.definition.name =~ /dinabox_polyline/i) }
-    end
-    pts.each do |x, y|
-      ray = view.pickray(x, y)
-      6.times do
-        hit = m.raytest(ray, true)
-        break unless hit && hit[1]
-        return true if hit[1].include?(ent)
-        break unless transparente.(hit[1])
-        ray = [hit[0].offset(ray[1], 0.01.mm), ray[1]]
-      end
-    end
-    false
+    # Paulo 11/12: tudo o que está DENTRO DA TELA e não está oculto entra no plano, mesmo tapado da câmera por outra coisa
+    # (estrutura de sobra atrás do revestimento ficava de fora). Antes só entrava a peça que um raio da câmera atingia.
+    true
   rescue StandardError
     true
   end
