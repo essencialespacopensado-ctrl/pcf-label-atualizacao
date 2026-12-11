@@ -1,12 +1,22 @@
 {
  "tela": "2026-11-16.2",
- "plugin": "2026-12-11.1",
+ "plugin": "2026-12-11.2",
  "arquivos": [
   "etiquetas.html",
   "main.rb",
   "novidades.json"
  ],
  "notas": [
+  {
+   "tela": "2026-11-16.2",
+   "plugin": "2026-12-11.2",
+   "data": "11/12",
+   "titulo": "Números sempre nos dois lados das peças",
+   "itens": [
+    "O PCF Label não apaga mais o número de grupo (PCF Ferramentas) das peças do plano. Antes, ao mandar os nomes do plano, a peça de grupo ficava sem número nenhum.",
+    "O número fica sempre nos dois lados da peça: também no lado encostado em outra peça e em peça desenhada sem a face de trás."
+   ]
+  },
   {
    "tela": "2026-11-16.2",
    "plugin": "2026-12-11.1",
