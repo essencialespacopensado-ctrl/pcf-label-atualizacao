@@ -696,8 +696,14 @@ module PCFLabel
       next if r && cw.distance(r[0]) < 3.mm
       lados << [cw, nw]
     end
-    # as duas faces encostadas em outras peças: põe mesmo assim (antes ficava escondido no meio da peça e não aparecia)
-    lados = todos if lados.empty?
+    # Paulo 11/12: o número fica SEMPRE nos dois lados da peça (mesmo o lado encostado em outra peça)
+    lados = todos unless todos.empty?
+    # peça desenhada SEM a face de trás (só um lado grande): o número vai também no lado oposto, no fundo da espessura
+    if lados.size == 1
+      cw1, nw1 = lados[0]
+      fundo1 = d.entities.grep(Sketchup::Edge).flat_map(&:vertices).uniq.map { |v| (v.position.transform(tr) - cw1) % nw1 }.min
+      lados = lados + [[cw1.offset(nw1.reverse, -fundo1), nw1.reverse]] if fundo1 && fundo1 < -0.5.mm
+    end
     lados = [[cpw, Geom::Vector3d.new(0, -1, 0)]] if lados.empty?
     feitos = []
     lados.each do |cw, nw|
@@ -887,7 +893,7 @@ module PCFLabel
     # tira os nomes antigos (texto com seta ou texto 3D), no modelo e dentro das peças
     # tira só os números das peças DESTE plano (os das peças de outros planos continuam)
     refs = mapa.keys.map(&:to_s)
-    limpa = ->(ents) { vv = ents.select { |x| (x.is_a?(Sketchup::Text) || x.is_a?(Sketchup::Group) || x.is_a?(Sketchup::ComponentInstance)) && refs.include?(x.get_attribute('pcf', 'nome').to_s) }; ents.erase_entities(vv) unless vv.empty? }
+    limpa = ->(ents) { vv = ents.select { |x| (x.is_a?(Sketchup::Text) || x.is_a?(Sketchup::Group) || x.is_a?(Sketchup::ComponentInstance)) && refs.include?(x.get_attribute('pcf', 'nome').to_s) && !x.get_attribute('pcf', 'grupo') }; ents.erase_entities(vv) unless vv.empty? }   # número de GRUPO (PCF Ferramentas) nunca é apagado aqui: a peça de grupo não ganha número novo e ficava sem nenhum (Paulo 11/12)
     limpa.(m.entities)
     m.definitions.each { |d| limpa.(d.entities) unless d.image? }
     n = 0
@@ -1957,7 +1963,7 @@ module PCFLabel
   end
 
   # ---- atualização automática: arquivos novos na pasta do Dropbox "PCF Label\atualizacao" ----
-  PLUGIN_VERSAO = '2026-12-11.1'
+  PLUGIN_VERSAO = '2026-12-11.2'
   BARRA = 'PCF'   # uma barra só: ferramentas + PCF Label
   # ícone do botão: icones/<nome>.svg (vem pela atualização); sem ele, o .png antigo
   def self.por_icone(cmd, nome, png_antigo)
