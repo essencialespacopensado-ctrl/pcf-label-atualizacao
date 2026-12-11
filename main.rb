@@ -1963,7 +1963,7 @@ module PCFLabel
   end
 
   # ---- atualização automática: arquivos novos na pasta do Dropbox "PCF Label\atualizacao" ----
-  PLUGIN_VERSAO = '2026-12-11.2'
+  PLUGIN_VERSAO = '2026-12-11.3'
   BARRA = 'PCF'   # uma barra só: ferramentas + PCF Label
   # ícone do botão: icones/<nome>.svg (vem pela atualização); sem ele, o .png antigo
   def self.por_icone(cmd, nome, png_antigo)
@@ -2479,13 +2479,9 @@ module PCFLabel
     return pecas if fora.empty?
     dentro = pecas.size - fora.size
     return pecas if dentro.zero?   # nenhuma na tela: faz com todas (antes o "Sim" fazia um plano vazio e a tela fechava)
-    return pecas - fora unless perguntar   # abrir plano salvo (página inicial): só para ver, sem pergunta
-    nomes = fora.map { |p| nome_limpo(p[:nome]).then { |x| x.empty? ? p[:nome].to_s : x } }.uniq.first(6).join(', ')
-    msg = "#{fora.size} peça(s) não estão na tela agora (fora da vista ou de outra cena):\n#{nomes}#{fora.size > 6 ? '…' : ''}\n\n" \
-          "Sim = plano só com as #{dentro} peça(s) que estão na tela\nNão = plano com todas as #{pecas.size}\nCancelar = não fazer o plano"
-    r = UI.messagebox(msg, MB_YESNOCANCEL)
-    return nil if r == IDCANCEL
-    r == IDYES ? pecas - fora : pecas
+    # Paulo 11/12: SÓ o que está dentro da tela entra no plano, sem pergunta (a pergunta "Sim = só as da tela / Não = todas"
+    # deixava entrar a cópia do móvel que estava fora da tela). Para entrar tudo, enquadre tudo na tela.
+    pecas - fora
   end
 
   def self.enviar_ja
