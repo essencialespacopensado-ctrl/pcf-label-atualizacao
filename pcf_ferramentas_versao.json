@@ -1,7 +1,8 @@
 {
-  "versao": "3.6.66",
+  "versao": "3.6.67",
   "rbz": "PCF_Ferramentas.rbz",
   "novidades": [
+    "🪵 Painel Auto: ao colocar uma Divisória, aparece uma janela de diagnóstico (módulo, vão, divisória modelo do Dinabox, onde a peça entrou e qualquer erro). É temporária, para achar por que a divisória não entra no módulo.",
     "🪵 Painel Auto: a Divisória do Dinabox agora entra como a prateleira: copia uma divisória do Dinabox que já existe no projeto, entra no lugar do vão e fica entre a base e o tampo (ou entre as prateleiras do vão). A divisória copiada fica guardada no PC, para entrar também nos próximos projetos.",
     "🪵 Painel Auto: com o mouse em cima do tampo (ou em outra face de fora do módulo), a Divisória do Dinabox agora vai para o vão de DENTRO, em pé entre a base e o tampo, no meio do vão. Antes ela ficava deitada em cima do tampo, fora do módulo.",
     "🪵 Painel Auto: o meio do vão agora é medido pelo espaço que você vê entre as peças (lateral a lateral, ou até a divisória que existe). Antes ele usava a caixa do vão do Dinabox, que podia estar dividida em duas (sobra de divisória apagada) e a divisória ia para perto da lateral esquerda. Altura e profundidade continuam as do vão.",
