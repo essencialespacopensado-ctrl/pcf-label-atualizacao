@@ -416,7 +416,7 @@ td.fita input{width:auto;margin:0}
 </script>
 <script>
 const D = __DADOS__;
-const VERSAO = '2026-12-15.3';
+const VERSAO = '2026-12-15.4';
 const $ = id => document.getElementById(id);
 const ls = {
   get(k, d){ try{ const v = localStorage.getItem(k); return v ? JSON.parse(v) : d }catch(e){ return d } },
@@ -4298,8 +4298,6 @@ function gcOffset(pts, r, dir){
   const a = q[li], b = q[(li + 1) % q.length], meio = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
   return [meio].concat(q.slice(li + 1), q.slice(0, li + 1));
 }
-// percorre o contorno fechado com rampa: desce de zTopo até zFim nos primeiros GC.rampa mm, dá a volta inteira e repassa a rampa
-// Z de segurança: sempre 5,08 mm acima do TOPO da chapa (mesmo na 2ª passada, que começa lá no fundo)
 // BROCA (Furação do fundo): fura no ponto, descendo aos pouquinhos (pica-pau) e subindo para limpar o cavaco
 function gcFurarBroca(L, c, zTopo, zFim, fe){
   const f4 = GC.f4, zs = zSegura(zTopo), pd = Math.max(1, +fe.pd || 5), pv = (+fe.p || 1500).toFixed(1), zAc = Math.max(zTopo, GC.topoChapa != null ? GC.topoChapa : zTopo) + 2;
@@ -4308,16 +4306,23 @@ function gcFurarBroca(L, c, zTopo, zFim, fe){
   while (z > zFim + 1e-6) { const zn = Math.max(zFim, z - pd); L.push(`G1   Z${f4(zn)} F${pv}`); z = zn; if (z > zFim + 1e-6) L.push(`G0   Z${f4(zAc)}`, `G0   Z${f4(z + 0.5)}`) }
   L.push(`G0   Z${f4(zs)}`);
 }
-// broca do magazine para o furo: a de número igual; senão a broca de mesmo Ø; senão cadastra uma nova (avisa para conferir)
-function brocaDe(br, avisos){
-  const d = +br.d || 0;
-  let tl = br.t !== '' && br.t != null ? cfg.mag.find(x => +x.t === +br.t) : null;
-  if (!tl) tl = cfg.mag.find(x => /broca/i.test(String(x.nome)) && Math.abs(+x.d - d) < 0.05);
-  if (!tl) { const t = Math.max(10, ...cfg.mag.map(x => +x.t || 0)) + 1;
-    tl = {t, nome: `Broca ${fmt(d)}mm`, d, f: 3000, p: 1500, s: 12000, pd: 5, so: 5}; cfg.mag.push(tl); cfg.mag.sort((a, b) => +a.t - +b.t); try { salvar() } catch (e) {}
-    avisos.push(`Broca de Ø ${fmt(d)} mm cadastrada no magazine como T${t} (descida 1500, rotação 12000, 5 mm por vez): confira o número e as velocidades na configuração antes de cortar`) }
+// ferramenta escolhida na Furação do fundo que ainda não está no magazine: cadastra com o número escolhido (avisa para conferir)
+function novaFerr(t, d, broca, avisos){
+  const tl = broca ? {t, nome: `Broca ${fmt(d)}mm`, d, f: 3000, p: 1500, s: 12000, pd: 5, so: 5} : {t, nome: `Fresa ${fmt(d)}mm`, d, f: 15000, p: 5000, s: 18000, pd: 6, so: 5};
+  cfg.mag.push(tl); cfg.mag.sort((a, b) => +a.t - +b.t); try { salvar() } catch (e) {}
+  avisos.push(`${broca ? 'Broca' : 'Fresa'} de Ø ${fmt(d)} mm cadastrada no magazine como T${t} (descida ${tl.p}, rotação ${tl.s}, ${tl.pd} mm por vez): confira as velocidades na configuração antes de cortar`);
   return tl;
 }
+// broca do furo: a de número escolhido; sem número, a broca de mesmo Ø; senão cadastra
+function brocaDe(br, avisos){
+  const d = +br.d || 0, tt = br.t !== '' && br.t != null && +br.t > 0 ? +br.t : 0;
+  let tl = tt ? cfg.mag.find(x => +x.t === tt) : null;
+  if (!tl && !tt) tl = cfg.mag.find(x => /broca/i.test(String(x.nome)) && Math.abs(+x.d - d) < 0.05);
+  if (!tl) tl = novaFerr(tt || Math.max(10, ...cfg.mag.map(x => +x.t || 0)) + 1, d, true, avisos);
+  return tl;
+}
+// percorre o contorno fechado com rampa: desce de zTopo até zFim nos primeiros GC.rampa mm, dá a volta inteira e repassa a rampa
+// Z de segurança: sempre 5,08 mm acima do TOPO da chapa (mesmo na 2ª passada, que começa lá no fundo)
 const Z_SEG = 30.3;   // Z de segurança: 30 mm ACIMA da superfície real da chapa (topo nominal 18 + 0,3 + 30 = 48,3 a partir da mesa)
 const zSegura = z => Math.max(z, GC.topoChapa != null ? GC.topoChapa : z) + Z_SEG;
 function gcContorno(L, q, zTopo, zFim, fe){
@@ -4498,6 +4503,7 @@ function gerarGcodeDireto(){
     c.itens.forEach(it => {
       const p = it.p, N = passesDe(p);
       // ⚙ especial: fresa (e o raio dela no deslocamento) e profundidade só deste contorno
+      if (!it.mae && +p.ferrT > 0 && +p.ferrD > 0 && !cfg.mag.some(x => +x.t === +p.ferrT)) novaFerr(+p.ferrT, +p.ferrD, false, avisos);   // fresa escolhida na Furação do fundo que não estava no magazine
       const fp = feDe(p, fe), rp = fp.d / 2, pz = profEsp(p), zF = pz ? topo - pz : zFim;
       if (!it.mae && p.linha && it.ql && +p.fresaD > 0) { linhasF.push({a: it.ql[0], b: it.ql[1], d: +p.fresaD, N, passa: !!p.passa, prof: +p.prof, n: (paiDe(p) || p).n}); return }
       // BROCA (Furação do fundo): furo no centro, com a broca; não fresa em volta

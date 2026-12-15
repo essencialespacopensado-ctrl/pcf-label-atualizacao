@@ -1,12 +1,22 @@
 {
- "tela": "2026-12-15.3",
- "plugin": "2026-12-15.3",
+ "tela": "2026-12-15.4",
+ "plugin": "2026-12-15.4",
  "arquivos": [
   "etiquetas.html",
   "main.rb",
   "novidades.json"
  ],
  "notas": [
+  {
+   "tela": "2026-12-15.4",
+   "plugin": "2026-12-15.4",
+   "data": "15/12",
+   "titulo": "Furação do fundo: ferramenta T1 a T25",
+   "itens": [
+    "Furo feito com a fresa de número escolhido (T1 a T25) no botão Furação do fundo: se essa fresa ainda não está no magazine, é cadastrada com esse número e o Ø do botão, com aviso para conferir as velocidades.",
+    "Furo feito com broca usa a broca do número escolhido; se ela não está no magazine, é cadastrada com esse número. Os outros furos e cortes continuam iguais."
+   ]
+  },
   {
    "tela": "2026-12-15.3",
    "plugin": "2026-12-15.3",

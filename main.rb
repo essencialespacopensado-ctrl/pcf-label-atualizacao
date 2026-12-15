@@ -487,7 +487,7 @@ module PCFLabel
               end
             elsif atravessa
               pl_furos << p3
-              pl_ft << [p3, dados['ft'].to_s] unless dados['ft'].to_s.empty? # fresa escolhida na Furação do fundo
+              pl_ft << [p3, { t: dados['ft'].to_i, d: dados['di'].to_f }] unless dados['ft'].to_s.empty? # fresa escolhida na Furação do fundo
             else
               lado = -prof_plano.to_mm < esp_mm / 2.0 ? 1 : -1
               pl_rebs << { pts3: p3, prof: pz.round(2), lado: lado, pl: true }
@@ -2034,7 +2034,7 @@ module PCFLabel
   end
 
   # ---- atualização automática: arquivos novos na pasta do Dropbox "PCF Label\atualizacao" ----
-  PLUGIN_VERSAO = '2026-12-15.3'
+  PLUGIN_VERSAO = '2026-12-15.4'
   BARRA = 'PCF'   # uma barra só: ferramentas + PCF Label
   # ícone do botão: icones/<nome>.svg (vem pela atualização); sem ele, o .png antigo
   def self.por_icone(cmd, nome, png_antigo)
@@ -2602,7 +2602,7 @@ module PCFLabel
           c: [qx.max - qx.min, qy.max - qy.min].max.round(1), l: [qx.max - qx.min, qy.max - qy.min].min.round(1), pts: q, furos: [], esp: p[:esp], mat: p[:mat],
           corInicial: mae[:corInicial], tipoInicial: tipo, profInicial: prof, obsInicial: obs, nomeInicial: '' }
       end
-      fs = p[:furos].each_with_index.map { |fu, i| c = filho.(fu, "f#{i + 1}", 'furo', '', ''); (t = (p[:furos_t] || [])[i]) ? c.merge(ferrT: t.to_i) : c }
+      fs = p[:furos].each_with_index.map { |fu, i| c = filho.(fu, "f#{i + 1}", 'furo', '', ''); (t = (p[:furos_t] || [])[i]) ? c.merge(ferrT: t[:t].to_i, ferrD: t[:d].to_f) : c }
       # furos de broca (Furação do fundo): o G-code fura no centro com a broca escolhida
       bs = (p[:brocas] || []).each_with_index.map do |b, i|
         filho.(b[:pts], "b#{i + 1}", 'furo', '', "furação com broca Ø #{b[:d].to_s.sub(/\.0$/, '')} mm").merge(centro: [(b[:c][0] - mx).round(2), (b[:c][1] - my).round(2)],
