@@ -1,7 +1,8 @@
 {
-  "versao": "3.6.52",
+  "versao": "3.6.53",
   "rbz": "PCF_Ferramentas.rbz",
   "novidades": [
+    "⚪ Paramétrico mais redondo: as curvas das fatias saem com o máximo de segmentos (um a cada ~2 mm; um círculo de Ø600 mm passou de 130 para cerca de 890). Retas e cantos vivos continuam iguais. Furos com 48 lados e esfera com 96.",
     "🔧 Barra PCF com lupa: os botões Interno, Nomear, Paredes, Peça, Orgânico, Curva, 3D, Vão, Elétrica e Hidráulica davam o aviso \"ainda não abre por esta barra\". Agora abrem direto, sem reabrir o SketchUp.",
     "🗂️ Janela PCF Ferramentas só com a aba Medidas: as outras abas saíram de lá porque agora cada uma tem o seu botão e a sua janela. Nenhuma função foi tirada.",
     "🧩 Ferramentas separadas: Interno, Nomear, Paredes, Peça, Orgânico, Moldura, Curva, 3D, Vão, Elétrica e Hidráulica agora têm cada uma o seu botão e a sua janela, com arquivo próprio (mexer numa não muda as outras).",
