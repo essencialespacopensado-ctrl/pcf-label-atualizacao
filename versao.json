@@ -1,5 +1,5 @@
 {
- "tela": "2026-12-15.1",
+ "tela": "2026-12-15.2",
  "plugin": "2026-12-15.2",
  "arquivos": [
   "etiquetas.html",
@@ -7,6 +7,16 @@
   "novidades.json"
  ],
  "notas": [
+  {
+   "tela": "2026-12-15.2",
+   "plugin": "2026-12-15.2",
+   "data": "15/12",
+   "titulo": "Furo menor que a fresa de corte",
+   "itens": [
+    "Furo menor que a fresa de corte escolhida (ex.: furo de 5 mm da Furação do fundo, com a T2 de 6 mm) não fica mais de fora do G-code: usa sozinho a maior fresa reta menor do magazine que caiba (ex.: T1 de 4 mm) e avisa qual usou.",
+    "Furo do mesmo tamanho ou maior que a fresa continua igual. Furo menor que todas as fresas do magazine continua com o aviso de não cortado."
+   ]
+  },
   {
    "tela": "2026-12-15.1",
    "plugin": "2026-12-15.2",

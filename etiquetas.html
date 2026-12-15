@@ -416,7 +416,7 @@ td.fita input{width:auto;margin:0}
 </script>
 <script>
 const D = __DADOS__;
-const VERSAO = '2026-12-15.1';
+const VERSAO = '2026-12-15.2';
 const $ = id => document.getElementById(id);
 const ls = {
   get(k, d){ try{ const v = localStorage.getItem(k); return v ? JSON.parse(v) : d }catch(e){ return d } },
@@ -4485,7 +4485,10 @@ function gerarGcodeDireto(){
       if (!it.mae) {
         const lado = ladoDe(p); let prof = +p.prof;
         if (p.tipo === 'furo' && furoComPeca(it)) { const q = gcCaminho(it.q, 'dentro', rp); if (q) vazados.push({q, N: p.espc ? N : 1, n: (paiDe(p) || p).n, lado: 'dentro', fe: fp, zF}); else avisos.push(`${c.nome}: furo nº ${p.n} menor que a fresa`); return }
-        if (p.tipo === 'furo') { const q = gcCaminho(it.q, lado === 'bolsao' ? 'dentro' : lado, rp); if (q) furos.push({q, N, n: (paiDe(p) || p).n, lado: lado === 'bolsao' ? 'dentro' : lado, fe: fp, zF}); else avisos.push(`${c.nome}: furo nº ${p.n} menor que a fresa de ${fe.d} mm (não cortado)`) }
+        if (p.tipo === 'furo') { const lf = lado === 'bolsao' ? 'dentro' : lado; let q = gcCaminho(it.q, lf, rp), ff = fp;
+          // Paulo 15/12 (furação do fundo): furo menor que a fresa padrão usa sozinho a maior fresa reta MENOR do magazine que caiba (ex.: T1 de 4 mm), igual ao rebaixo
+          if (!q) { const alt = cfg.mag.filter(x => +x.d > 0 && +x.d < +fp.d && !/45|°|\bv\b|\(v\)/i.test(String(x.nome))).sort((a, b) => +b.d - +a.d).find(f => gcCaminho(it.q, lf, f.d / 2)); if (alt) { ff = alt; q = gcCaminho(it.q, lf, alt.d / 2); avisos.push(`${c.nome}: furo nº ${p.n} menor que a fresa T${fp.t} (Ø ${fmt(fp.d)}): feito com T${alt.t} (Ø ${fmt(alt.d)})`) } }
+          if (q) furos.push({q, N, n: (paiDe(p) || p).n, lado: lf, fe: ff, zF}); else avisos.push(`${c.nome}: furo nº ${p.n} menor que a fresa de ${fe.d} mm (não cortado)`) }
         else if (p.tipo === 'rebaixo' || p.tipo === 'usinagem') {
           if (pz) prof = pz;
           if (!(prof > 0)) { avisos.push(`${c.nome}: ${TIPOS[p.tipo]} nº ${p.n} sem profundidade (preencha na lista)`); return }
