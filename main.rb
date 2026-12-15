@@ -341,6 +341,16 @@ module PCFLabel
           nil
         end
         n = fi[:n]; pts3 = fi[:pts]; f = fi[:f]
+        n0 = n
+        # Paulo 15/12: peça espelhada (cópia feita com Espelhar / escala -1) ou com a face de cima virada ao contrário:
+        # a direção da face vinha para DENTRO da peça, o fundo do rebaixo ficava "fora da espessura" e a peça saía SEM rebaixo
+        # (de duas peças iguais, só uma mostrava o rebaixo). Agora a direção é sempre a de fora, pela própria geometria.
+        begin
+          ds_n = vs.map { |p| (p - pts3[0]) % n }
+          n = n.reverse if ds_n.max.to_mm > esp * 0.5 && ds_n.max > -ds_n.min
+        rescue StandardError
+          nil
+        end
         # orientação como no projeto: vertical = altura do projeto; deitada = eixo X do modelo
         z = Geom::Vector3d.new(0, 0, 1)
         if (n % z).abs > 0.99
@@ -379,7 +389,7 @@ module PCFLabel
         end
         rebs = fundos.map do |x|
           dd = -dep.(x[:pts][0]).to_mm                    # distância da face de cima
-          de_cima = (x[:n] % n) > 0                        # fundo olhando para cima = rebaixo aberto em cima
+          de_cima = (x[:n] % n0) > 0                       # fundo olhando para cima = rebaixo aberto em cima (n0: vale também na peça espelhada)
           { pts3: moldura.(x[:f], x[:pts]), prof: (de_cima ? dd : esp_mm - dd).round(2), lado: de_cima ? 1 : -1 }
         end
         # FUNDO SEM FACE: ranhura/rebaixo desenhado só com as linhas do fundo (a face não foi criada).
@@ -2009,7 +2019,7 @@ module PCFLabel
   end
 
   # ---- atualização automática: arquivos novos na pasta do Dropbox "PCF Label\atualizacao" ----
-  PLUGIN_VERSAO = '2026-12-15.1'
+  PLUGIN_VERSAO = '2026-12-15.2'
   BARRA = 'PCF'   # uma barra só: ferramentas + PCF Label
   # ícone do botão: icones/<nome>.svg (vem pela atualização); sem ele, o .png antigo
   def self.por_icone(cmd, nome, png_antigo)
