@@ -1,12 +1,22 @@
 {
- "tela": "2026-12-15.6",
- "plugin": "2026-12-15.6",
+ "tela": "2026-12-15.7",
+ "plugin": "2026-12-15.7",
  "arquivos": [
   "etiquetas.html",
   "main.rb",
   "novidades.json"
  ],
  "notas": [
+  {
+   "tela": "2026-12-15.7",
+   "plugin": "2026-12-15.7",
+   "data": "15/12",
+   "titulo": "Aviso do que mudou depois de atualizar",
+   "itens": [
+    "Depois do ⬆ Atualizar, o PCF Label abre uma janela com o que mudou, mesmo com o Nesting fechado (antes o aviso só aparecia dentro do Nesting aberto). Aparece uma vez por versão e mostra só as mudanças desde a sua versão anterior.",
+    "Junto vem o PCF Ferramentas 3.6.68: as medidas das peças não contam mais o número do PCF (o círculo do número ficava 0,4 mm fora da face e aumentava a medida, ex.: 18,3 virava 19,0)."
+   ]
+  },
   {
    "tela": "2026-12-15.6",
    "plugin": "2026-12-15.6",

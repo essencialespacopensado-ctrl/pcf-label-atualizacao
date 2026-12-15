@@ -1,7 +1,9 @@
 {
-  "versao": "3.6.67",
+  "versao": "3.6.68",
   "rbz": "PCF_Ferramentas.rbz",
   "novidades": [
+    "🔢 Medidas sem os números: o círculo branco do número do PCF fica 0,4 mm afastado da face e entrava na medida da peça (uma chapa de 18,3 media 19,0, e peça estreita ficava com a largura do círculo). Agora a lista de peças, o Painel Auto (vão, divisória, prateleira, tampo), as medidas do Dinabox gravadas pelo Painel Auto, Aumentar, Veio, Interno, Furação do fundo e as cotas medem só a chapa; o número é ignorado. A lista mostra também as casas decimais (até 0,01 mm).",
+    "⬆ Atualizar: depois de atualizar, a janela \"O que mudou\" mostra só as mudanças desde a versão que estava no seu PC (antes vinha a lista inteira, desde as versões antigas). O PCF Label também passa a mostrar o que mudou numa janela própria, mesmo com o Nesting fechado.",
     "🪵 Painel Auto: ao colocar uma Divisória, aparece uma janela de diagnóstico (módulo, vão, divisória modelo do Dinabox, onde a peça entrou e qualquer erro). É temporária, para achar por que a divisória não entra no módulo.",
     "🪵 Painel Auto: a Divisória do Dinabox agora entra como a prateleira: copia uma divisória do Dinabox que já existe no projeto, entra no lugar do vão e fica entre a base e o tampo (ou entre as prateleiras do vão). A divisória copiada fica guardada no PC, para entrar também nos próximos projetos.",
     "🪵 Painel Auto: com o mouse em cima do tampo (ou em outra face de fora do módulo), a Divisória do Dinabox agora vai para o vão de DENTRO, em pé entre a base e o tampo, no meio do vão. Antes ela ficava deitada em cima do tampo, fora do módulo.",
@@ -72,5 +74,20 @@
     "🎨 Destaque cheio com os números das peças 5 mm à frente da cor. Cada destaque só na cena onde foi marcado.",
     "⚡ Trocar de cena ficou bem mais leve: a conferência dos números caiu de ~1 s para menos de 0,01 s.",
     "🔢 Número sem peça (peça apagada ou refeita) não aparece mais solto no ar."
-  ]
+  ],
+  "por_versao": {
+    "3.6.68": [
+      "🔢 Medidas sem os números: o círculo branco do número do PCF fica 0,4 mm afastado da face e entrava na medida da peça (uma chapa de 18,3 media 19,0, e peça estreita ficava com a largura do círculo). Agora a lista de peças, o Painel Auto (vão, divisória, prateleira, tampo), as medidas do Dinabox gravadas pelo Painel Auto, Aumentar, Veio, Interno, Furação do fundo e as cotas medem só a chapa; o número é ignorado. A lista mostra também as casas decimais (até 0,01 mm).",
+      "⬆ Atualizar: depois de atualizar, a janela \"O que mudou\" mostra só as mudanças desde a versão que estava no seu PC (antes vinha a lista inteira, desde as versões antigas). O PCF Label também passa a mostrar o que mudou numa janela própria, mesmo com o Nesting fechado."
+    ],
+    "3.6.67": [
+      "🪵 Painel Auto: ao colocar uma Divisória, aparece uma janela de diagnóstico (módulo, vão, divisória modelo do Dinabox, onde a peça entrou e qualquer erro). É temporária, para achar por que a divisória não entra no módulo."
+    ],
+    "3.6.66": [
+      "🪵 Painel Auto: a Divisória do Dinabox agora entra como a prateleira: copia uma divisória do Dinabox que já existe no projeto, entra no lugar do vão e fica entre a base e o tampo (ou entre as prateleiras do vão). A divisória copiada fica guardada no PC, para entrar também nos próximos projetos."
+    ],
+    "3.6.65": [
+      "🪵 Painel Auto: com o mouse em cima do tampo (ou em outra face de fora do módulo), a Divisória do Dinabox agora vai para o vão de DENTRO, em pé entre a base e o tampo, no meio do vão. Antes ela ficava deitada em cima do tampo, fora do módulo."
+    ]
+  }
 }

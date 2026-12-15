@@ -2034,7 +2034,7 @@ module PCFLabel
   end
 
   # ---- atualização automática: arquivos novos na pasta do Dropbox "PCF Label\atualizacao" ----
-  PLUGIN_VERSAO = '2026-12-15.6'
+  PLUGIN_VERSAO = '2026-12-15.7'
   BARRA = 'PCF'   # uma barra só: ferramentas + PCF Label
   # ícone do botão: icones/<nome>.svg (vem pela atualização); sem ele, o .png antigo
   def self.por_icone(cmd, nome, png_antigo)
@@ -3096,3 +3096,45 @@ end
 unless $pcf_tm_rapido
   $pcf_tm_rapido = UI.start_timer(5, true) { (PCFLabel.atualizar_rapido rescue nil) }
 end
+
+# Paulo 15/12: depois de atualizar, mostra SEMPRE o que mudou (antes só aparecia com o Nesting aberto).
+# Uma vez por versão; mostra só as mudanças desde a última versão que já foi mostrada neste PC.
+module PCFLabel
+  def self.novidades_desde_ultima
+    vista = Sketchup.read_default('PCF_Label', 'novidades_vistas', '').to_s
+    return if vista == PLUGIN_VERSAO
+    Sketchup.write_default('PCF_Label', 'novidades_vistas', PLUGIN_VERSAO)
+    base = vista.empty? ? '2026-12-15.4' : vista
+    nf = File.join(__dir__, 'novidades.json')
+    notas = (JSON.parse(File.read(nf, encoding: 'UTF-8')) rescue [])
+    notas = notas.select { |n| n.is_a?(Hash) && (n['plugin'].to_s > base || n['tela'].to_s > base) }.first(10)
+    return if notas.empty?
+    if @dlg && (@dlg.visible? rescue false)
+      info = { tela: PLUGIN_VERSAO, telaAtual: base, plugin: PLUGIN_VERSAO, pluginAtual: base, notas: notas, jaAtualizado: true }
+      (@dlg.execute_script("mostrarNovidades(#{JSON.generate(info).gsub('</', '<\\/')})") rescue nil)
+      return
+    end
+    esc = ->(t) { t.to_s.gsub('&', '&amp;').gsub('<', '&lt;').gsub('>', '&gt;') }
+    corpo = notas.map { |n| "<h3>#{esc.(n['titulo'])} <span>#{esc.(n['data'])} · #{esc.(n['plugin'] || n['tela'])}</span></h3><ul>" + Array(n['itens']).map { |i| "<li>#{esc.(i)}</li>" }.join + '</ul>' }.join
+    d = UI::HtmlDialog.new(dialog_title: 'PCF Label', width: 520, height: 460, style: UI::HtmlDialog::STYLE_DIALOG, resizable: true)
+    d.set_html(<<~HTML)
+      <html><head><meta charset="utf-8"><style>
+      body{font-family:Segoe UI,Arial;margin:18px;color:#222} h2{margin:0 0 4px;color:#1d7a46;font-size:18px}
+      .v{color:#666;margin-bottom:10px} h3{font-size:14px;margin:12px 0 2px} h3 span{font-weight:400;color:#888;font-size:12px}
+      ul{padding-left:20px;line-height:1.5;margin:4px 0} button{background:#1d7a46;color:#fff;border:0;padding:9px 18px;border-radius:6px;font-size:14px;cursor:pointer;margin-top:12px}
+      </style></head><body>
+      <h2>✅ PCF Label atualizado: o que mudou</h2>
+      <div class="v">Versão #{esc.(base)} → <b>#{esc.(PLUGIN_VERSAO)}</b></div>
+      #{corpo}
+      <button onclick="sketchup.ok()">OK</button>
+      </body></html>
+    HTML
+    d.add_action_callback('ok') { |_c| d.close }
+    d.center
+    d.show
+    @dlg_novid = d
+  rescue StandardError => e
+    puts "PCF Label novidades: #{e.message}"
+  end
+end
+UI.start_timer(6, false) { (PCFLabel.novidades_desde_ultima rescue nil) }
