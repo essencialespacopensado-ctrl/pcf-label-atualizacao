@@ -1,7 +1,9 @@
 {
-  "versao": "3.6.49",
+  "versao": "3.6.50",
   "rbz": "PCF_Ferramentas.rbz",
   "novidades": [
+    "🧩 Ferramentas separadas: Interno, Nomear, Paredes, Peça, Orgânico, Moldura, Curva, 3D, Vão, Elétrica e Hidráulica agora têm cada uma o seu botão e a sua janela, com arquivo próprio (mexer numa não muda as outras). A janela PCF Ferramentas continua igual, com todas as abas.",
+    "🔍 Barra PCF com lupa: cada botão separado, com o símbolo; ao passar o mouse o símbolo aumenta e o nome aparece grande. Enquanto ela está aberta, a barra PCF do SketchUp fica escondida (nenhum botão foi tirado); fechou a barra nova, a do SketchUp volta. Reabrir: Extensões → PCF · Barra com lupa.",
     "🔢 Número do grupo sempre nos dois lados: peça desenhada sem a face de trás ficava com número de um lado só. Agora o número vai também no lado oposto. Para repor nos projetos já feitos: PCF · Números → mostrar (repõe o que falta).",
     "🪵 Inverter veio não mexe mais na usinagem já feita: em peça com contorno, furos, ranhuras ou marcações (orgânico, peça curva, peça mãe), trocar o sentido do veio tirava as usinagens do lugar. Agora elas ficam exatamente onde estavam; só o veio troca (e clicar de novo volta igual).",
     "🌀 Peça curva em \"U\" (meia-volta, 180°): o botão \"Criar chapa aberta\" não criava nada nesse formato (erro interno no cálculo da posição). Agora cria a chapa aberta e a ranhurada normalmente. As chapas da peça curva também passam a ser feitas no tamponamento simples.",
