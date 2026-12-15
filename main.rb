@@ -2034,7 +2034,7 @@ module PCFLabel
   end
 
   # ---- atualização automática: arquivos novos na pasta do Dropbox "PCF Label\atualizacao" ----
-  PLUGIN_VERSAO = '2026-12-15.5'
+  PLUGIN_VERSAO = '2026-12-15.6'
   BARRA = 'PCF'   # uma barra só: ferramentas + PCF Label
   # ícone do botão: icones/<nome>.svg (vem pela atualização); sem ele, o .png antigo
   def self.por_icone(cmd, nome, png_antigo)
@@ -2583,9 +2583,10 @@ module PCFLabel
     por_topo = pecas.group_by { |p| p[:topo] }
     num_movel = {}; k_m = 0
     pecas.each { |p| next if por_topo[p[:topo]].size < 2 || num_movel[p[:topo]]; k_m += 1; num_movel[p[:topo]] = k_m }
-    # espessuras quase iguais (14,9 / 15) viram a mais comum
+    # espessuras quase iguais viram a mais comum SÓ na diferença de arredondamento (até 0,05 mm).
+    # Paulo (15/12): "qualquer medida que eu desenhar, seja respeitada" — 18,5 não vira 18,3
     cont = pecas.map { |p| p[:esp] }.tally
-    pecas.each { |p| alvo = cont.select { |e, _| (e - p[:esp]).abs <= 0.3 }.max_by { |_, c| c }; p[:esp] = alvo[0] if alvo }
+    pecas.each { |p| alvo = cont.select { |e, _| (e - p[:esp]).abs <= 0.05 }.max_by { |_, c| c }; p[:esp] = alvo[0] if alvo }
     lista = pecas.flat_map do |p|
       xs = p[:contorno].map(&:first); ys = p[:contorno].map(&:last); mx = xs.min; my = ys.min
       w = (xs.max - mx).round(2); h = (ys.max - my).round(2)

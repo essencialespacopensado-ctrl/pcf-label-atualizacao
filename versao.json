@@ -1,6 +1,6 @@
 {
- "tela": "2026-12-15.5",
- "plugin": "2026-12-15.5",
+ "tela": "2026-12-15.6",
+ "plugin": "2026-12-15.6",
  "arquivos": [
   "etiquetas.html",
   "main.rb",
@@ -8,13 +8,14 @@
  ],
  "notas": [
   {
-   "tela": "2026-12-15.5",
-   "plugin": "2026-12-15.5",
+   "tela": "2026-12-15.6",
+   "plugin": "2026-12-15.6",
    "data": "15/12",
-   "titulo": "Espessura da chapa no nesting",
+   "titulo": "Espessura por chapa e medida desenhada respeitada",
    "itens": [
-    "No cartão Corte / CNC tem agora 📏 Espessura da chapa no corte: uma caixa para cada espessura das peças do projeto (6, 15, 18, 25…). Digite a medida real da chapa (ex.: 18,5) e ela vale na profundidade do corte e no G-code.",
-    "Aceita qualquer medida digitada; deixar a mesma da chapa (ou vazio) volta ao normal. Fica salva para os próximos planos. O resto do nesting continua igual."
+    "No plano de corte, cada chapa tem agora o campo 📏 esp. ao lado do nome. A medida que você digitar vale na profundidade do corte e no G-code só daquela chapa, só neste projeto (fica salva no plano e não vira padrão). Vazio = a espessura normal.",
+    "A espessura que você desenha na peça é respeitada: 18,5, 17, 20… vão assim para o nesting e o G-code, cada uma na sua chapa. Só vira chapa padrão (6,3 / 15,3 / 18,3 / 25,3) ou camadas coladas quando a medida bate (diferença de até 0,05 mm).",
+    "A caixa de espessura por espessura no cartão Corte / CNC (de hoje mais cedo) saiu: ela valia para todos os planos."
    ]
   },
   {

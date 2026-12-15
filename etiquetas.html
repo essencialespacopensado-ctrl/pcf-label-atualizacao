@@ -240,12 +240,6 @@ td.fita input{width:auto;margin:0}
         &nbsp;Passadas <input id="pfPas" type="number" min="1" max="20" step="1" style="width:56px" placeholder="1">
         <span class="hint" id="pfInfo" style="margin-left:6px"></span>
       </div>
-      <div id="espChapaBar" style="margin:8px 0;padding:8px 10px;border:1px solid #1f5fbf;border-radius:8px;background:#f4f8ff;font-size:13px">
-        <b>📏 Espessura da chapa no corte</b>
-        <span class="hint" style="margin-left:4px">digite a medida real da chapa (ex.: 18,5); vale para a profundidade do corte e o G-code</span>
-        <div id="espChapaTb" style="display:flex;flex-wrap:wrap;gap:8px 14px;margin-top:6px"></div>
-        <datalist id="espChapaDl"><option value="6"><option value="6.3"><option value="15"><option value="15.3"><option value="18"><option value="18.3"><option value="25"><option value="25.3"></datalist>
-      </div>
       <div id="cncMsg" class="hint"></div>
     </div>
   </div>
@@ -422,7 +416,7 @@ td.fita input{width:auto;margin:0}
 </script>
 <script>
 const D = __DADOS__;
-const VERSAO = '2026-12-15.5';
+const VERSAO = '2026-12-15.6';
 const $ = id => document.getElementById(id);
 const ls = {
   get(k, d){ try{ const v = localStorage.getItem(k); return v ? JSON.parse(v) : d }catch(e){ return d } },
@@ -440,7 +434,9 @@ function camadasMDF(e){
   let melhor = null;
   const testa = c => { const sm = c.reduce((a, b) => a + b, 0), d = Math.abs(sm - e); if (!melhor || d < melhor.d - 0.05 || (Math.abs(d - melhor.d) <= 0.05 && c.length < melhor.c.length)) melhor = {c: c.slice().sort((a, b) => b - a), d} };
   ESP_MDF.forEach(a => { testa([a]); ESP_MDF.forEach(b => { testa([a, b]); ESP_MDF.forEach(c => testa([a, b, c])) }) });
-  return melhor && melhor.d <= 1.2 ? melhor.c : [e];
+  // Paulo (15/12): "qualquer medida que eu desenhar, seja respeitada" — só vira MDF padrão / camadas coladas quando bate
+  // com a soma (diferença de arredondamento, até 0,05 mm). 18,5 / 17 / 20 ficam como você desenhou.
+  return melhor && melhor.d <= 0.05 ? melhor.c : [e];
 }
 if (D.origem === 'sketchup' && Array.isArray(D.pecas)) {
   const novas = [];
@@ -787,10 +783,11 @@ const ferrTxt = t => { const x = ferr(t); return [x.t, String(x.nome).replace(/;
 const profCorte = () => +(D.espessura) + (+cfg.transp || 0);
 const espP = p => (p && +p.esp) || +D.espessura;   // espessura da peça (do SketchUp) ou a do projeto
 // espessura usada no CORTE: a cheia, sem os décimos (6,3 → 6 · 15,3 → 15 · 18,3 → 18 · 25,3 → 25); a lista de materiais continua com 6,3 etc.
-// Paulo (15/12): a espessura da chapa no corte pode ser mudada no nesting (ex.: chapa de 18 que mede 18,5).
-// Guardada por espessura nominal (6 / 15 / 18 / 25…) na configuração; vazio = a nominal. Nenhuma medida é travada.
-const espNom = p => Math.floor(espP(p) + 0.001);
-const espCorte = p => { const n = espNom(p), o = cfg.espChapa && +String(cfg.espChapa[n]).replace(',', '.'); return o > 0 ? o : n };
+// chapa padrão (6,3 / 15,3 / 18,3 / 25,3) corta com a cheia; espessura desenhada fora do padrão (ex.: 18,5) corta com ela mesma
+const espCorte = p => { const e = espP(p); return ESP_MDF.some(v => Math.abs(v - e) < 0.05) ? Math.floor(e + 0.001) : Math.round(e * 100) / 100 };
+// Paulo (15/12): ESPESSURA DE UMA CHAPA do plano (só naquele projeto, fica salva no plano, não vira padrão).
+// Vazio = a espessura normal da chapa. Vale na profundidade de corte e no G-code SÓ daquela chapa. Nenhuma medida é travada.
+const espFolha = (f, m0) => (f && +f.espC > 0) ? +f.espC : espCorte(m0);
 // ferramenta do corte: a escolhida (padrão 6 mm); peça de 25 mm ou mais usa a de 'Corte de peça 25 mm ou mais' (padrão 6 mm também)
 const ferrCorte = p => PF.t ? ferr(PF.t) : (espCorte(p) >= 25 ? ferr(cfg.t25 || cfg.tCorte) : ferr(cfg.tCorte));
 const pequena = p => (p.c * p.l / 1e6) < (+cfg.pqArea || 0);
@@ -968,7 +965,7 @@ async function desenharNoAspire(){
     const J = [];
     quais.forEach(f => {
       const g = geometriaFinal().filter(x => x.folha === f); if (!g.length) return;
-      J.push(['J', (D.projeto + ' - ' + f).replace(/;/g, ','), chW, chH, (+(cfg.espChapa || {})[Math.floor(+D.espessura + 0.001)] || D.espessura)].join(';'));
+      J.push(['J', (D.projeto + ' - ' + f).replace(/;/g, ','), chW, chH, D.espessura].join(';'));
       g.forEach(({q, pts}) => J.push(['C', (q.dentro && q.tipo !== 'peca') ? 'F' : 'P', q.n, pts.map(([x, y]) => x.toFixed(2) + ',' + y.toFixed(2)).join(' ')].join(';')));
     });
     txt = await aplicarAspire('criar_jobs', J);
@@ -1024,13 +1021,13 @@ function organizarFolha(nome){
 }
 // ---- mesmas ferramentas na prévia do encaixe (plano vindo do otimizador / SketchUp) ----
 let HISTP = [], REDOP = [];
-const fotoP = () => JSON.stringify(PLANO.folhas.map(f => ({cor: f.cor, naoCoube: f.naoCoube, dim: f.dim, trava: f.trava || undefined, nova: f.nova || undefined, espN: f.nova ? f.espN : undefined, pos: f.pos.map(pp => { const p = pp.it.p;
+const fotoP = () => JSON.stringify(PLANO.folhas.map(f => ({cor: f.cor, naoCoube: f.naoCoube, dim: f.dim, trava: f.trava || undefined, nova: f.nova || undefined, espN: f.nova ? f.espN : undefined, espC: +f.espC > 0 ? +f.espC : undefined, pos: f.pos.map(pp => { const p = pp.it.p;
   return {id: p.id, sig: [Math.round(Math.max(p.w, p.h)), Math.round(Math.min(p.w, p.h)), Math.round(Math.abs(areaPoly(polyPts(p))) / 1000)].join('x'), x: pp.x, y: pp.y, rot: pp.rot || 0, esp: !!pp.esp, fv: !!pp.fv, m: !!pp.manual, mx: !!pp.mexida, n: p.n} })})));
 function marcarP(){ if (!PLANO) return; HISTP.push(fotoP()); if (HISTP.length > 200) HISTP.shift(); REDOP = []; ULTIMO = 'plano' }
 function voltarFotoP(txt){
   let voltouP = false;
   const its = new Map(); D.pecas.forEach(p => its.set(p.id, {p})); PLANO.folhas.forEach(f => f.pos.forEach(pp => its.set(pp.it.p.id, pp.it)));
-  PLANO.folhas = JSON.parse(txt).map(f => ({cor: f.cor, naoCoube: f.naoCoube, dim: f.dim, trava: f.trava, nova: f.nova, espN: f.espN, pos: f.pos.filter(o => its.has(o.id)).map(o => { const it = its.get(o.id), p = it.p;
+  PLANO.folhas = JSON.parse(txt).map(f => ({cor: f.cor, naoCoube: f.naoCoube, dim: f.dim, trava: f.trava, nova: f.nova, espN: f.espN, espC: f.espC, pos: f.pos.filter(o => its.has(o.id)).map(o => { const it = its.get(o.id), p = it.p;
     if (!p.on && !p.dentro) { p.on = true; voltouP = true }
     return {it, x: o.x, y: o.y, rot: o.rot, esp: o.esp, fv: !!o.fv, manual: !!o.m, mexida: !!o.mx, poly: orientar(polyPts(p), p.x + p.w / 2, p.y + p.h / 2, o.rot, o.esp)} })}));
   if (voltouP) { salvar(); renderTabela() }
@@ -2415,21 +2412,6 @@ function renderCNC(){
   $(id).value = cfg[k]; $(id).addEventListener('input', e => { cfg[k] = e.target.value; salvar(); renderCNC(); renderFolhas() });
 });
 ['tCorte','t25','tReb','tMel'].forEach(id => $(id).addEventListener('change', e => { cfg[id] = +e.target.value; salvar() }));
-// 📏 espessura da chapa no corte: uma caixa por espessura que tem peça neste projeto
-function renderEspChapa(){
-  const tb = $('espChapaTb'); if (!tb) return;
-  const noms = [...new Set((D.pecas || []).filter(p => !p.pai).map(p => espNom(p)).filter(n => n > 0))].sort((a, b) => a - b);
-  Object.keys(cfg.espChapa || {}).forEach(k => { if (!noms.includes(+k) && +k > 0) noms.push(+k) });
-  noms.sort((a, b) => a - b);
-  if (!noms.length) noms.push(Math.floor(+D.espessura || 18));
-  tb.innerHTML = noms.map(n => { const v = (cfg.espChapa || {})[n];
-    return `<label style="display:flex;gap:5px;align-items:center;margin:0">Chapa de ${n} mm →<input data-esp="${n}" type="number" step="0.1" min="0" list="espChapaDl" style="width:72px" value="${v !== undefined && v !== '' ? String(v).replace(',', '.') : n}"> mm</label>` }).join('');
-}
-$('espChapaTb').addEventListener('input', e => { const n = e.target.dataset.esp; if (n === undefined) return;
-  cfg.espChapa = cfg.espChapa || {}; const v = String(e.target.value).trim().replace(',', '.');
-  if (v === '' || +v === +n) delete cfg.espChapa[n]; else if (+v > 0) cfg.espChapa[n] = +v;
-  salvar(); try { renderCNC() } catch (x) {} try { renderFolhas() } catch (x) {} });
-renderEspChapa();
 $('ponteOn').checked = cfg.ponteOn !== false; $('ponteOn').addEventListener('change', e => { cfg.ponteOn = e.target.checked; salvar() });
 $('soPCF').checked = !!cfg.soPCF; $('soPCF').addEventListener('change', e => { cfg.soPCF = e.target.checked; salvar() });
 $('magTb').addEventListener('input', e => { const m = e.target.dataset.m; if (m === undefined) return; const k = e.target.dataset.k; cfg.mag[m][k] = k === 'nome' ? e.target.value : +e.target.value; salvar() });
@@ -3192,7 +3174,7 @@ function svgPlano(f, idx){
   }
   const area = f.pos.reduce((s, {it}) => s + Math.abs(areaPoly(polyPts(it.p))) - aberturas(it.p).reduce((a, h) => a + Math.abs(areaPoly(h)), 0), 0) / (W * H) * 100;
   usarChapa(null);
-  return `<div class="folha${TEC ? ' tec' : ''}" data-folha="${idx}"><h3><span><button class="btnCheia" data-cheia="${idx}" title="Ver esta chapa em tela cheia (Esc fecha)">⛶ Tela cheia</button>${f.retalho ? '<b style="background:#1f5fbf;color:#fff;padding:1px 8px;border-radius:4px;margin-right:6px">♻ CORTAR DE RETALHO</b>' : ''}${f.naoCoube ? `<button class="girarCaber" data-f="${idx}" style="background:#c8102e;color:#fff;border-color:#c8102e;margin:0 6px 4px 0;padding:4px 10px">↻ Girar para caber</button>` : ''}${f.naoCoube && f.pos.some(pp => ruins.has(pp)) ? '<b style="color:#c8102e">NÃO COUBE · </b>' : ''}${chapaVazia(f) ? '<b style="background:#1d7a46;color:#fff;padding:1px 8px;border-radius:4px;margin-right:6px">➕ CHAPA NOVA (vazia)</b>' : ''}${miniFoto(f.cor, 34)}${f.pos.some(pp => veioGirado(f, pp)) ? `<b style="background:#c8102e;color:#fff;padding:1px 6px;border-radius:4px;margin-right:4px" title="Peça maior que a chapa no sentido do veio: foi girada contra o veio">⚠ VEIO GIRADO: nº ${f.pos.filter(pp => veioGirado(f, pp)).map(pp => pp.it.p.n).join(', ')}</b>` : ''}Chapa ${nCh(idx)} · ${esc(f.cor)} · <b>${fmt(Math.max(W, H))} × ${fmt(Math.min(W, H))} mm</b>${f.dim ? ` · <b style="color:#8a5a00">SOBRA ${Math.max(W, H)} × ${Math.min(W, H)}</b>` : (cfg.lamina && cfg.lamina[f.cor] ? ` · lâmina natural ${Math.max(W, H)} × ${Math.min(W, H)}` : '')}${f.dim ? ' · <b>sobra: gira e espelha à vontade</b>' : f.pos.some(pp => temVeio(pp.it.p)) ? (cfg.oRetalho ? ' · <b style="color:#c8102e">com veio, mas retalho: gira</b>' : (f.pos.some(pp => veioGirado(f, pp)) ? ' · <b>com veio ↕ — só as marcadas em vermelho foram giradas (não cabiam)</b>' : ' · <b>com veio ↕ (não gira 90°)</b>')) : ''} · ${f.pos.length} peças · aprov. ${TEC ? `<span class="aprov"><i style="width:${Math.min(100, Math.round(area))}%"></i></span>` : ''}${Math.round(area)}%${txtLado(f) ? `<br><b style="display:inline-block;margin-top:3px;padding:1px 6px;border-radius:4px;background:${ladoFolha(f) === 'verso' ? '#c8102e' : '#1d7a46'};color:#fff">${txtLado(f)}</b>` : ''}</span>${chapaVazia(f) ? `<button class="org remVazia" data-f="${idx}" title="Tira esta chapa vazia do plano" style="color:#c8102e;border-color:#c8102e">✕ Remover chapa</button>` : `<button class="org batP" data-f="${idx}" title="Encosta as peças no batente (canto superior direito) do jeito que você arrumou — só aproxima, não troca a ordem — e trava a chapa para nada mais mudar de lugar">📌 Encostar e fixar</button><button class="org orgP" data-f="${idx}" title="Encosta as peças no canto superior direito com folga ${cfg.oFolga} mm e margem ${cfg.oMargem} mm">🧲 Organizar chapa</button>${f.naoCoube ? '' : `<button class="org travP" data-f="${idx}" title="Travada: nenhuma peça entra nem sai desta chapa (otimizar, juntar chapas e arrastar não mexem nela). Dentro dela você ainda pode pedir outra arrumação." style="${f.trava ? 'background:#1f5fbf;color:#fff;border-color:#1f5fbf' : ''}">${f.trava ? '🔒 Travada' : '🔓 Travar'}</button><button class="org outraP" data-f="${idx}" title="Troca a arrumação desta chapa pelas mesmas peças (cada clique, uma opção diferente)">🔄 Outra arrumação</button>`}`}</h3>
+  return `<div class="folha${TEC ? ' tec' : ''}" data-folha="${idx}"><h3><span><button class="btnCheia" data-cheia="${idx}" title="Ver esta chapa em tela cheia (Esc fecha)">⛶ Tela cheia</button>${f.retalho ? '<b style="background:#1f5fbf;color:#fff;padding:1px 8px;border-radius:4px;margin-right:6px">♻ CORTAR DE RETALHO</b>' : ''}${f.naoCoube ? `<button class="girarCaber" data-f="${idx}" style="background:#c8102e;color:#fff;border-color:#c8102e;margin:0 6px 4px 0;padding:4px 10px">↻ Girar para caber</button>` : ''}${f.naoCoube && f.pos.some(pp => ruins.has(pp)) ? '<b style="color:#c8102e">NÃO COUBE · </b>' : ''}${chapaVazia(f) ? '<b style="background:#1d7a46;color:#fff;padding:1px 8px;border-radius:4px;margin-right:6px">➕ CHAPA NOVA (vazia)</b>' : ''}${miniFoto(f.cor, 34)}${f.pos.some(pp => veioGirado(f, pp)) ? `<b style="background:#c8102e;color:#fff;padding:1px 6px;border-radius:4px;margin-right:4px" title="Peça maior que a chapa no sentido do veio: foi girada contra o veio">⚠ VEIO GIRADO: nº ${f.pos.filter(pp => veioGirado(f, pp)).map(pp => pp.it.p.n).join(', ')}</b>` : ''}Chapa ${nCh(idx)} · ${esc(f.cor)} · <b>${fmt(Math.max(W, H))} × ${fmt(Math.min(W, H))} mm</b>${f.pos.length ? ` · <label class="espCh" title="Espessura desta chapa no corte (só neste projeto). Vazio = a normal (${espCorte(f.pos[0].it.p)} mm). Vale na profundidade do corte e no G-code só desta chapa." style="display:inline-flex;gap:3px;align-items:center;margin:0;padding:0 5px;border-radius:4px;${+f.espC > 0 ? 'background:#1f5fbf;color:#fff' : 'background:#eef3fb'}">📏 esp. <input class="espChIn" data-f="${idx}" type="number" step="0.1" min="0" placeholder="${espCorte(f.pos[0].it.p)}" value="${+f.espC > 0 ? +f.espC : ''}" style="width:62px;padding:1px 3px"> mm</label>` : ''}${f.dim ? ` · <b style="color:#8a5a00">SOBRA ${Math.max(W, H)} × ${Math.min(W, H)}</b>` : (cfg.lamina && cfg.lamina[f.cor] ? ` · lâmina natural ${Math.max(W, H)} × ${Math.min(W, H)}` : '')}${f.dim ? ' · <b>sobra: gira e espelha à vontade</b>' : f.pos.some(pp => temVeio(pp.it.p)) ? (cfg.oRetalho ? ' · <b style="color:#c8102e">com veio, mas retalho: gira</b>' : (f.pos.some(pp => veioGirado(f, pp)) ? ' · <b>com veio ↕ — só as marcadas em vermelho foram giradas (não cabiam)</b>' : ' · <b>com veio ↕ (não gira 90°)</b>')) : ''} · ${f.pos.length} peças · aprov. ${TEC ? `<span class="aprov"><i style="width:${Math.min(100, Math.round(area))}%"></i></span>` : ''}${Math.round(area)}%${txtLado(f) ? `<br><b style="display:inline-block;margin-top:3px;padding:1px 6px;border-radius:4px;background:${ladoFolha(f) === 'verso' ? '#c8102e' : '#1d7a46'};color:#fff">${txtLado(f)}</b>` : ''}</span>${chapaVazia(f) ? `<button class="org remVazia" data-f="${idx}" title="Tira esta chapa vazia do plano" style="color:#c8102e;border-color:#c8102e">✕ Remover chapa</button>` : `<button class="org batP" data-f="${idx}" title="Encosta as peças no batente (canto superior direito) do jeito que você arrumou — só aproxima, não troca a ordem — e trava a chapa para nada mais mudar de lugar">📌 Encostar e fixar</button><button class="org orgP" data-f="${idx}" title="Encosta as peças no canto superior direito com folga ${cfg.oFolga} mm e margem ${cfg.oMargem} mm">🧲 Organizar chapa</button>${f.naoCoube ? '' : `<button class="org travP" data-f="${idx}" title="Travada: nenhuma peça entra nem sai desta chapa (otimizar, juntar chapas e arrastar não mexem nela). Dentro dela você ainda pode pedir outra arrumação." style="${f.trava ? 'background:#1f5fbf;color:#fff;border-color:#1f5fbf' : ''}">${f.trava ? '🔒 Travada' : '🔓 Travar'}</button><button class="org outraP" data-f="${idx}" title="Troca a arrumação desta chapa pelas mesmas peças (cada clique, uma opção diferente)">🔄 Outra arrumação</button>`}`}</h3>
     ${TEC ? svgTecFundo(W, H, idx, defs, MONO) : `<svg viewBox="${-m} ${-m} ${W + 2*m} ${H + 2*m}">${defs}<defs>${hachDefs(idx)}</defs><g pointer-events="none"><circle cx="0" cy="${H}" r="28" fill="#c8102e"/><text x="40" y="${H + 120}" font-size="80" font-weight="700" font-family="Arial" fill="#c8102e">0,0 máquina</text></g><text x="${W / 2}" y="${-40}" font-size="120" font-weight="700" text-anchor="middle" font-family="Arial" fill="#222">${fmt(W)} mm</text><text x="${-40}" y="${H / 2}" font-size="120" font-weight="700" text-anchor="middle" font-family="Arial" fill="#222" transform="rotate(-90 ${-40} ${H / 2})">${fmt(H)} mm</text><rect x="0" y="0" width="${W}" height="${H}" fill="#fff" stroke="#888" stroke-width="5"/>`}${g}</svg>${legendaHach(usados)}</div>`;
 }
 // fundo técnico: chapa escura com grade milimetrada, cotas com setas, zero da máquina e batente
@@ -3452,7 +3434,7 @@ function abrirPlanoSalvo(sx){
     const c = D.pecas.find(p => !usadas.has(p) && !(p.dentro && p.tipo !== 'peca') && assin(p) === o.sig);
     if (c) { usadas.add(c); o.id = c.id } }));
   const corNome = c => { const m = /^(\S+) (\S+mm)$/.exec(c || ''); return m && (cfg.nomeCod[m[1]] || '').trim() ? `${cfg.nomeCod[m[1]].trim()} ${m[2]}` : c };
-  const folhas = fotoObj.map(f => ({cor: corNome(f.cor), naoCoube: f.naoCoube, dim: f.dim, trava: f.trava, nova: f.nova, espN: f.espN, pos: f.pos.filter(o => porId.has(o.id) || (faltam.push(o.id), false)).map(o => { const p = porId.get(o.id);
+  const folhas = fotoObj.map(f => ({cor: corNome(f.cor), naoCoube: f.naoCoube, dim: f.dim, trava: f.trava, nova: f.nova, espN: f.espN, espC: f.espC, pos: f.pos.filter(o => porId.has(o.id) || (faltam.push(o.id), false)).map(o => { const p = porId.get(o.id);
     return {it: {p}, x: o.x, y: o.y, rot: o.rot, esp: o.esp, fv: !!o.fv, manual: !!o.m, mexida: !!o.mx, poly: orientar(polyPts(p), p.x + p.w / 2, p.y + p.h / 2, o.rot, o.esp)} })})).filter(f => f.pos.length || f.nova);
   const noPlano = new Set(folhas.flatMap(f => f.pos.map(pp => pp.it.p)));
   const fora = D.pecas.filter(p => !(p.dentro && p.tipo !== 'peca') && p.on && !noPlano.has(p));
@@ -3598,6 +3580,15 @@ function renderPlano(){
     for (let v = 0; v < 6; v++) { const k = batenteCanto(f, true); if (!k) break; n += k }
     f.trava = true; f.pos.forEach(pp => { pp.manual = true }); salvarPlanoLocal(); PLANO.semRolar = true; renderPlano();
     if ($('cncMsg')) { $('cncMsg').className = 'hint ok'; $('cncMsg').textContent = `📌 Chapa ${nCh(fi)}: peças encostadas no batente${n ? '' : ' (já estavam encostadas)'} e chapa 🔒 travada — nada muda elas de lugar. Ctrl+Z desfaz · 🔒 Travada destrava.` } });
+  // 📏 espessura de UMA chapa (só neste projeto, salva no plano): vale no corte e no G-code só dela
+  document.querySelectorAll('#otimBox .espChIn').forEach(inp => {
+    ['mousedown', 'click', 'keydown', 'pointerdown'].forEach(ev => inp.addEventListener(ev, e => e.stopPropagation()));
+    inp.addEventListener('change', () => { const f = PLANO.folhas[+inp.dataset.f]; if (!f) return;
+      const v = +String(inp.value).trim().replace(',', '.'); marcarP();
+      if (v > 0) f.espC = v; else delete f.espC;
+      salvarPlanoLocal(); PLANO.semRolar = true; renderPlano();
+      if ($('cncMsg')) { $('cncMsg').className = 'hint ok'; $('cncMsg').textContent = v > 0 ? `📏 Chapa ${nCh(+inp.dataset.f)}: corte e G-code com ${fmt(v)} mm (só esta chapa, só neste projeto).` : `📏 Chapa ${nCh(+inp.dataset.f)}: voltou para a espessura normal.` } });
+  });
   document.querySelectorAll('#otimBox .travP').forEach(b => b.onclick = () => { const f = PLANO.folhas[+b.dataset.f]; marcarP(); f.trava = !f.trava; salvarPlanoLocal(); PLANO.semRolar = true; renderPlano();
     if ($('cncMsg')) { $('cncMsg').className = 'hint ok'; $('cncMsg').textContent = f.trava ? `🔒 Chapa ${nCh(+b.dataset.f)} travada: nenhuma peça entra nem sai dela. Use 🔄 Outra arrumação para trocar a organização.` : `🔓 Chapa ${nCh(+b.dataset.f)} destravada.` } });
   document.querySelectorAll('#otimBox .outraP').forEach(b => b.onclick = () => outraArrumacao(+b.dataset.f));
@@ -4117,7 +4108,7 @@ function linhasAspire(){
   const chs = gcChapas(), grupos0 = new Map();
   chs.forEach((c, i) => {
     const f = PLANO.folhas[i], m0 = c.itens.find(x => x.mae) ? c.itens.find(x => x.mae).p : null;
-    const topo = espCorte(m0), g = String(topo);   // um trabalho por ESPESSURA (o Aspire só abre um trabalho por vez); cada chapa = uma folha
+    const topo = espFolha(f, m0), g = String(topo);   // um trabalho por ESPESSURA (o Aspire só abre um trabalho por vez); cada chapa = uma folha
     if (!grupos0.has(g)) grupos0.set(g, { cor: f.cor, topo, m0, lista: [] });
     grupos0.get(g).lista.push(i);
   });
@@ -4378,7 +4369,7 @@ function gcChapas(){
         aberturas(p).forEach(h => itens.push({p: {tipo: 'vazado', n: p.n, on: true, dentro: true}, q: tf(h), mae: false}));
         const qm = itens[itens.length - 1].q;
         (PLANO.filhosDe.get(p) || []).forEach(c => itens.push({p: c, q: tf(polyPts(c)), ql: c.linha ? tf(c.linha) : null, mae: false, paiQ: qm})) });
-      ch.push({nome: 'Chapa ' + nCh(i), cor: f.cor, itens, lado: txtLado(f)}) });
+      ch.push({nome: 'Chapa ' + nCh(i), cor: f.cor, itens, lado: txtLado(f), espC: +f.espC > 0 ? +f.espC : 0}) });
   } else {
     folhasLista().forEach(f => { const itens = [];
       D.pecas.filter(p => folhaEf(p) === f && (p.on || p.dentro)).forEach(p => { const m = maeDe(p) || p; itens.push({p, q: ptsMovidos(p, m), mae: !(p.dentro && p.tipo !== 'peca')}) });
@@ -4499,7 +4490,7 @@ function gcBolsao(L, poly, pecaQ, zTopo, zFundo, fe, N){
 }
 // ordem do G-code: agrupa por ESPESSURA e, dentro dela, por COR — todas as chapas de uma, depois a outra (na ordem em que aparecem no plano)
 function ordemGc(chs){
-  const espDe = c => { const m0 = c.itens.find(x => x.mae); return String(espCorte(m0 ? m0.p : null)) };
+  const espDe = c => { const m0 = c.itens.find(x => x.mae); return String(c.espC > 0 ? c.espC : espCorte(m0 ? m0.p : null)) };
   const oE = [], oC = [];
   chs.forEach(c => { const e = espDe(c); if (!oE.includes(e)) oE.push(e); const k = e + '|' + (c.cor || ''); if (!oC.includes(k)) oC.push(k) });
   return chs.map((c, i) => i).sort((a, b) => { const ea = espDe(chs[a]), eb = espDe(chs[b]);
@@ -4512,7 +4503,7 @@ function gerarGcodeDireto(){
   const chs0 = gcChapas(), ordem = ordemGc(chs0);
   ordem.map(i => chs0[i]).forEach((c, seq) => {
     const m0 = c.itens.find(x => x.mae) ? c.itens.find(x => x.mae).p : null;
-    const topo = espCorte(m0), zFim = -transp; fe = ferrCorte(m0); const r = fe.d / 2, L = gcCabecalho(fe, topo); GC.topoChapa = topo;
+    const topo = c.espC > 0 ? c.espC : espCorte(m0), zFim = -transp; fe = ferrCorte(m0); const r = fe.d / 2, L = gcCabecalho(fe, topo); GC.topoChapa = topo;
     if (c.lado) L.splice(3, 0, `(COLOCAR A CHAPA: ${c.lado.replace(/[()]/g, '').replace(/[⬆⬇]/g, '').trim()})`);
     // conferência: cada operação com a profundidade pedida e o Z mais baixo que saiu no G-code
     const ops = [];
