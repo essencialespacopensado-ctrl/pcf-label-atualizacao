@@ -1,7 +1,8 @@
 {
-  "versao": "3.6.60",
+  "versao": "3.6.61",
   "rbz": "PCF_Ferramentas.rbz",
   "novidades": [
+    "⬆ Botão Atualizar: agora dá para clicar sempre. Ele fica marcado (aceso) quando tem versão nova; se não estiver marcado, o clique procura atualização na hora, em vez de ficar apagado esperando a busca automática de cada minuto. Vale depois de reabrir o SketchUp.",
     "🪵 Painel Auto: a janela mostra a versão (no título e embaixo do título), para conferir que a atualização chegou. A divisória no meio do vão e o campo \"Quantas divisórias\" continuam como na 3.6.59.",
     "🪵 Painel Auto: a divisória no meio do vão (3.6.58) agora já vale logo depois de atualizar, sem reabrir o SketchUp. Antes, com o SketchUp aberto, a configuração antiga continuava carregada e a divisória seguia indo para o mouse; a janela do Painel Auto aberta também já ganha os campos \"Divisória no meio do vão\" e \"Quantas divisórias\".",
     "🪵 Painel Auto: a divisória agora entra no MEIO do vão (entre as peças dos lados), e não mais onde está o mouse. Campo novo \"Quantas divisórias\": com 2, 3 ou mais, elas dividem o vão em partes iguais, descontando a espessura delas, e o aviso ao lado do mouse mostra quantas são e a medida de cada vão. Vale para a divisória solta e para a divisória do Dinabox. A altura e a profundidade da divisória ficam presas dentro do módulo, para nunca sair para fora dele. Dá para desligar em \"Divisória no meio do vão\" e salvar como padrão.",
