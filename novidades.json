@@ -1,5 +1,15 @@
 [
  {
+  "tela": "2026-12-15.5",
+  "plugin": "2026-12-15.5",
+  "data": "15/12",
+  "titulo": "Espessura da chapa no nesting",
+  "itens": [
+   "No cartão Corte / CNC tem agora 📏 Espessura da chapa no corte: uma caixa para cada espessura das peças do projeto (6, 15, 18, 25…). Digite a medida real da chapa (ex.: 18,5) e ela vale na profundidade do corte e no G-code.",
+   "Aceita qualquer medida digitada; deixar a mesma da chapa (ou vazio) volta ao normal. Fica salva para os próximos planos. O resto do nesting continua igual."
+  ]
+ },
+ {
   "tela": "2026-12-15.4",
   "plugin": "2026-12-15.4",
   "data": "15/12",
