@@ -1,5 +1,17 @@
 [
  {
+  "tela": "2026-12-15.1",
+  "plugin": "2026-12-15.1",
+  "data": "15/12",
+  "titulo": "Rebaixos que ficavam de fora",
+  "itens": [
+   "Peça que tem um grupo ou componente dentro dela (ferragem, outra peça, rebaixo desenhado em grupo) não some mais: a chapa entra no plano com os rebaixos dela, e o que está dentro continua sendo lido como antes.",
+   "Rebaixo ou canal mais estreito que a fresa escolhida não fica mais de fora: o G-code usa sozinho a maior fresa reta menor do magazine que caiba (ex.: T1 de 4 mm) e avisa qual usou.",
+   "Rebaixo do VERSO (lado de baixo da peça) não é mais usinado na face de cima por engano: ele aparece no plano e no aviso do G-code para fazer com a peça virada.",
+   "A arrumação dos planos já salvos não muda. A peça com grupo dentro e o rebaixo do verso só aparecem num plano já feito depois de refazer a leitura do projeto."
+  ]
+ },
+ {
   "tela": "2026-11-16.2",
   "plugin": "2026-12-11.3",
   "data": "11/12",

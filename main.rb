@@ -193,6 +193,42 @@ module PCFLabel
     nil
   end
 
+  # a geometria solta de um grupo (só as faces dele, sem os grupos de dentro) forma uma CHAPA fechada?
+  # sólida (quase todas as arestas com 2 faces), menor medida de 2,5 a 60 mm e as outras duas com 50 mm ou mais
+  # a geometria solta de um grupo (só as faces dele, sem os grupos de dentro) forma uma CHAPA fechada?
+  # sólida (quase todas as arestas com 2 faces), espessura de 2,5 a 60 mm (medida na direção da maior face),
+  # maior face com pelo menos 50 × 50 mm, e nenhum grupo de dentro é a mesma caixa (cópia da mesma peça não conta 2 vezes)
+  def self.chapa_solida?(d, t, faces, filhos)
+    return false if faces.size > 4000
+    eds = faces.flat_map(&:edges).uniq
+    return false if eds.size < 12
+    fset = faces.each_with_object({}) { |fc, hh| hh[fc] = true }
+    duas = eds.count { |ed| ed.faces.count { |fc| fset[fc] } == 2 }
+    return false if duas < eds.size * 0.9
+    vs = faces.flat_map(&:vertices).uniq.map { |vv| vv.position.transform(t) }
+    maior = nil; amax = 0.0
+    faces.each do |fc|
+      pp = fc.outer_loop.vertices.map { |vv| vv.position.transform(t) }
+      nx = ny = nz = 0.0
+      pp.each_with_index { |a, k| b = pp[(k + 1) % pp.size]; nx += (a.y - b.y) * (a.z + b.z); ny += (a.z - b.z) * (a.x + b.x); nz += (a.x - b.x) * (a.y + b.y) }
+      ar = Math.sqrt(nx * nx + ny * ny + nz * nz) / 2
+      (amax = ar; maior = [nx, ny, nz]) if ar > amax
+    end
+    return false unless maior && amax > 0
+    l = Math.sqrt(maior.sum { |c| c * c }); n = maior.map { |c| c / l }
+    ds = vs.map { |q| q.x * n[0] + q.y * n[1] + q.z * n[2] }
+    esp = (ds.max - ds.min).to_mm
+    return false unless esp >= 2.5 && esp <= 60 && amax.to_mm.to_mm >= 2500
+    bb = Geom::BoundingBox.new; vs.each { |q| bb.add(q) }
+    filhos.each do |x|
+      fb = Geom::BoundingBox.new; x.bounds.then { |b| 8.times { |k| fb.add(b.corner(k).transform(t)) } }
+      return false if bb.min.distance(fb.min).to_mm < 1 && bb.max.distance(fb.max).to_mm < 1
+    end
+    true
+  rescue StandardError
+    false
+  end
+
   def self.coletar(ents, tr, cam, pecas, pai_bb = nil, pids = [], herd = nil, origem = nil, gira = false)
     @virou_cache = nil if cam.empty? && ents.is_a?(Sketchup::Entities) && (ents.parent.is_a?(Sketchup::Model) rescue false)   # coleta nova do projeto: procura de novo
     ents.each do |e|
@@ -212,7 +248,16 @@ module PCFLabel
       filhos = d.entities.select { |x| (x.is_a?(Sketchup::Group) || x.is_a?(Sketchup::ComponentInstance)) && !x.get_attribute('pcf', 'nome') && x.name != 'PCF Nome' && !usinagem?(x) }
       faces = d.entities.grep(Sketchup::Face)
       nome = e.name.to_s.empty? ? d.name.to_s : e.name.to_s
-      if faces.size >= 4 && filhos.empty?
+      # Paulo 15/12: peça (chapa) que tem um grupo/componente DENTRO dela (ex.: ferragem, outra peça ou o rebaixo desenhado
+      # em grupo) era lida só pelo que está dentro — a própria chapa e os rebaixos dela sumiam do plano.
+      # Agora: se a geometria solta deste grupo é uma chapa fechada (sólida, com espessura de chapa), ela também entra.
+      # Os grupos de dentro continuam sendo lidos como antes.
+      mista = !filhos.empty? && faces.size >= 4 && chapa_solida?(d, t, faces, filhos)
+      if mista
+        bb = Geom::BoundingBox.new; d.bounds.then { |b| 8.times { |k| bb.add(b.corner(k).transform(t)) } }
+        coletar(d.entities, t, cam + [nome], pecas, bb, pids + [e.persistent_id], (e.material && e.material.display_name) || herd, orig, gira_e)
+      end
+      if faces.size >= 4 && (filhos.empty? || mista)
         # objeto muito detalhado (sofá, ferragem, puxador) não é chapa: descarta antes da conta pesada.
         # Mas painel com muitos furos/rasgos (colmeia, grade, ripado) TEM muitas faces e é chapa: entra se tiver formato de chapa
         if faces.size > 1500
@@ -504,8 +549,9 @@ module PCFLabel
         next if dinabox?(e, d)
         filhos = d.entities.select { |x| x.is_a?(Sketchup::Group) || x.is_a?(Sketchup::ComponentInstance) }
         faces = d.entities.grep(Sketchup::Face)
-        if faces.size >= 4 && filhos.empty? then ents << e
-        elsif !filhos.empty? then pegar.(d.entities, tr) end
+        # (15/12) chapa com grupo dentro também é peça: entra na lista (só numera quem está no plano) e os de dentro também
+        ents << e if faces.size >= 4
+        pegar.(d.entities, tr) unless filhos.empty?
       end
     end
     pegar.(m.entities, nil)
@@ -1963,7 +2009,7 @@ module PCFLabel
   end
 
   # ---- atualização automática: arquivos novos na pasta do Dropbox "PCF Label\atualizacao" ----
-  PLUGIN_VERSAO = '2026-12-11.3'
+  PLUGIN_VERSAO = '2026-12-15.1'
   BARRA = 'PCF'   # uma barra só: ferramentas + PCF Label
   # ícone do botão: icones/<nome>.svg (vem pela atualização); sem ele, o .png antigo
   def self.por_icone(cmd, nome, png_antigo)
@@ -2532,7 +2578,8 @@ module PCFLabel
           corInicial: mae[:corInicial], tipoInicial: tipo, profInicial: prof, obsInicial: obs, nomeInicial: '' }
       end
       fs = p[:furos].each_with_index.map { |fu, i| filho.(fu, "f#{i + 1}", 'furo', '', '') }
-      rs = (p[:rebaixos] || []).each_with_index.map { |r, i| filho.(r[:pts], "r#{i + 1}", 'rebaixo', r[:prof], r[:lado] < 0 ? 'rebaixo no VERSO (virar a peça)' : '') }
+      # versoInicial: rebaixo do lado de BAIXO da peça (a máquina só usina por cima) — o G-code não pode fazer ele na face de cima
+      rs = (p[:rebaixos] || []).each_with_index.map { |r, i| c = filho.(r[:pts], "r#{i + 1}", 'rebaixo', r[:prof], r[:lado] < 0 ? 'rebaixo no VERSO (virar a peça)' : ''); r[:lado] < 0 ? c.merge(versoInicial: true) : c }
       ls = (p[:linhas] || []).each_with_index.map do |r, i|
         c = filho.(r[:pts], "l#{i + 1}", 'usinagem', r[:passa] ? p[:esp] : r[:prof], r[:passa] ? 'corte entre as peças (Peça Mãe)' : 'marcação (Peça Mãe)')
         c.merge(linha: r[:linha].map { |a, b| [(a - mx).round(2), (b - my).round(2)] }, fresaD: r[:di], passa: r[:passa], pasInicial: (r[:pas] > 0 ? r[:pas] : nil), okInicial: true, ladoInicial: 'linha')
