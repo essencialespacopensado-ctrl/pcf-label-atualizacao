@@ -433,6 +433,7 @@ module PCFLabel
         end
         # usinagens da fresa do Dinabox (orgânico, ranhuras): contorno por fora, furos e rebaixos por dentro
         pl_cont = nil; pl_furos = []; pl_rebs = []; pl_linhas = []
+        pl_brocas = []; pl_ft = [] # furação do fundo (PCF Ferramentas): furo de broca (no centro) e furo com a fresa escolhida
         pl_pontes = {} # trechos do corte de dentro com pontes (PCF Ferramentas): juntam de volta num furo só
         d.entities.each do |pl|
           next unless pl.respond_to?(:definition) && pl.get_attribute('dinabox', 'polyline').is_a?(String)
@@ -446,6 +447,15 @@ module PCFLabel
             w = lp.map { |p| p.transform(tp) }
             prof_plano = dep.(w[0])                       # em que face está desenhada
             uv2 = w.map { |p| q = p - o; [q % u, q % v] }
+            # furo de BROCA (Furação do fundo): vale o centro e a broca; a máquina fura no ponto, sem fresar em volta
+            if dados['pcf'].to_s == 'broca' && fechado && uv2.size >= 3
+              cu = uv2.sum { |a| a[0] } / uv2.size; cv = uv2.sum { |a| a[1] } / uv2.size
+              rb = [dados['bd'].to_f, 0.5].max.mm / 2.0
+              circ = (0...24).map { |k| an = 2 * Math::PI * k / 24; [cu + rb * Math.cos(an), cv + rb * Math.sin(an)] }
+              pl_brocas << { p3: circ.map { |x, y| o.offset(u, x).offset(v, y).offset(n, prof_plano) }, c3: o.offset(u, cu).offset(v, cv).offset(n, prof_plano),
+                             d: dados['bd'].to_f, t: dados['bt'].to_s, nome: dados['bn'].to_s, pz: pz }
+              next
+            end
             if dados['pcf'].to_s == 'ponte' && !fechado
               (pl_pontes[dados['grp'].to_s] ||= []) << { ord: dados['ord'].to_i, uv: uv2, pp: prof_plano, raio: raio, pz: pz }
               next
@@ -477,6 +487,7 @@ module PCFLabel
               end
             elsif atravessa
               pl_furos << p3
+              pl_ft << [p3, dados['ft'].to_s] unless dados['ft'].to_s.empty? # fresa escolhida na Furação do fundo
             else
               lado = -prof_plano.to_mm < esp_mm / 2.0 ? 1 : -1
               pl_rebs << { pts3: p3, prof: pz.round(2), lado: lado, pl: true }
@@ -528,6 +539,10 @@ module PCFLabel
         # o mesmo furo visto nas duas faces conta uma vez
         pares = pares.each_with_object([]) { |(h, h3), acc| c = cen.(h); acc << [h, h3] unless acc.any? { |g, _| g2 = cen.(g); (g2[0] - c[0]).abs < 1 && (g2[1] - c[1]).abs < 1 } }
         furos = pares.map(&:first)
+        # furo com a fresa escolhida (Furação do fundo) e furos de broca
+        ft_de = ->(h) { c = cen.(h); r = pl_ft.find { |pp, _| c2 = cen.(pp.map { |q| p2.(q) }); (c2[0] - c[0]).abs < 1 && (c2[1] - c[1]).abs < 1 }; r ? r[1] : nil }
+        furos_t = pl_ft.empty? ? [] : furos.map { |h| ft_de.(h) }
+        brocas2 = pl_brocas.map { |b| { pts: b[:p3].map { |q| p2.(q) }, c: p2.(b[:c3]), d: b[:d], t: b[:t], nome: b[:nome], prof: b[:pz].round(2), passa: b[:pz] >= esp_mm - 0.3 } }
         (@rec3 ||= {})[e.persistent_id.to_s] = { 'f' => pares.map(&:last), 'r' => rebs3 }
         mat = e.material ? e.material.display_name : (faces.map { |x| x.material && x.material.display_name }.compact.group_by(&:itself).max_by { |_, vv| vv.size }&.first)
         mat ||= herd
@@ -539,7 +554,7 @@ module PCFLabel
         pai_nome = cam.reverse.find { |c| !nome_limpo(c).empty? }
         auto = "#{auto} - #{nome_limpo(pai_nome)}" if pai_nome
         manual = e.get_attribute('pcf', 'nome_manual').to_s.strip   # nome dado no Nomear (PCF Ferramentas): é o que vai na etiqueta
-        pecas << { sk: e.persistent_id.to_s, skpath: (pids + [e.persistent_id]).join('.'), cam: (cam + [nome]).join(' > '), nome: nome, manual: manual, auto: auto, mat: (mat || 'sem material').to_s, esp: esp_padrao(esp), contorno: contorno, furos: furos, rebaixos: rebs2, linhas: linhas2, virada: virar, origem: orig || 'SketchUp', topo: topo_id, topo_nome: topo_nm }
+        pecas << { sk: e.persistent_id.to_s, skpath: (pids + [e.persistent_id]).join('.'), cam: (cam + [nome]).join(' > '), nome: nome, manual: manual, auto: auto, mat: (mat || 'sem material').to_s, esp: esp_padrao(esp), contorno: contorno, furos: furos, furos_t: furos_t, brocas: brocas2, rebaixos: rebs2, linhas: linhas2, virada: virar, origem: orig || 'SketchUp', topo: topo_id, topo_nome: topo_nm }
       elsif !filhos.empty?
         bb = Geom::BoundingBox.new; d.bounds.then { |b| 8.times { |k| bb.add(b.corner(k).transform(t)) } }
         coletar(d.entities, t, cam + [nome], pecas, bb, pids + [e.persistent_id], (e.material && e.material.display_name) || herd, orig, gira_e)
@@ -2019,7 +2034,7 @@ module PCFLabel
   end
 
   # ---- atualização automática: arquivos novos na pasta do Dropbox "PCF Label\atualizacao" ----
-  PLUGIN_VERSAO = '2026-12-15.2'
+  PLUGIN_VERSAO = '2026-12-15.3'
   BARRA = 'PCF'   # uma barra só: ferramentas + PCF Label
   # ícone do botão: icones/<nome>.svg (vem pela atualização); sem ele, o .png antigo
   def self.por_icone(cmd, nome, png_antigo)
@@ -2587,14 +2602,19 @@ module PCFLabel
           c: [qx.max - qx.min, qy.max - qy.min].max.round(1), l: [qx.max - qx.min, qy.max - qy.min].min.round(1), pts: q, furos: [], esp: p[:esp], mat: p[:mat],
           corInicial: mae[:corInicial], tipoInicial: tipo, profInicial: prof, obsInicial: obs, nomeInicial: '' }
       end
-      fs = p[:furos].each_with_index.map { |fu, i| filho.(fu, "f#{i + 1}", 'furo', '', '') }
+      fs = p[:furos].each_with_index.map { |fu, i| c = filho.(fu, "f#{i + 1}", 'furo', '', ''); (t = (p[:furos_t] || [])[i]) ? c.merge(ferrT: t.to_i) : c }
+      # furos de broca (Furação do fundo): o G-code fura no centro com a broca escolhida
+      bs = (p[:brocas] || []).each_with_index.map do |b, i|
+        filho.(b[:pts], "b#{i + 1}", 'furo', '', "furação com broca Ø #{b[:d].to_s.sub(/\.0$/, '')} mm").merge(centro: [(b[:c][0] - mx).round(2), (b[:c][1] - my).round(2)],
+          broca: { d: b[:d], t: b[:t], nome: b[:nome], prof: b[:prof], passa: b[:passa] }, okInicial: true)
+      end
       # versoInicial: rebaixo do lado de BAIXO da peça (a máquina só usina por cima) — o G-code não pode fazer ele na face de cima
       rs = (p[:rebaixos] || []).each_with_index.map { |r, i| c = filho.(r[:pts], "r#{i + 1}", 'rebaixo', r[:prof], r[:lado] < 0 ? 'rebaixo no VERSO (virar a peça)' : ''); r[:lado] < 0 ? c.merge(versoInicial: true) : c }
       ls = (p[:linhas] || []).each_with_index.map do |r, i|
         c = filho.(r[:pts], "l#{i + 1}", 'usinagem', r[:passa] ? p[:esp] : r[:prof], r[:passa] ? 'corte entre as peças (Peça Mãe)' : 'marcação (Peça Mãe)')
         c.merge(linha: r[:linha].map { |a, b| [(a - mx).round(2), (b - my).round(2)] }, fresaD: r[:di], passa: r[:passa], pasInicial: (r[:pas] > 0 ? r[:pas] : nil), okInicial: true, ladoInicial: 'linha')
       end
-      [mae] + fs + rs + ls
+      [mae] + fs + rs + ls + bs
     end
     esp_comum = lista.map { |x| x[:esp] }.group_by(&:itself).max_by { |_, v| v.size }.first
     titulo = (m.title.to_s.strip.empty? ? 'SketchUp' : m.title.to_s.strip)

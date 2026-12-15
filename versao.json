@@ -1,12 +1,23 @@
 {
- "tela": "2026-12-15.2",
- "plugin": "2026-12-15.2",
+ "tela": "2026-12-15.3",
+ "plugin": "2026-12-15.3",
  "arquivos": [
   "etiquetas.html",
   "main.rb",
   "novidades.json"
  ],
  "notas": [
+  {
+   "tela": "2026-12-15.3",
+   "plugin": "2026-12-15.3",
+   "data": "15/12",
+   "titulo": "Furação do fundo com broca ou com a fresa escolhida",
+   "itens": [
+    "Furo feito com BROCA no botão Furação do fundo (PCF Ferramentas): o G-code fura no centro com a broca, descendo aos pouquinhos e subindo para limpar (pica-pau), sem fresar em volta.",
+    "Broca que ainda não está no magazine é cadastrada sozinha na hora do G-code (próximo número livre, ex.: T11) com aviso para conferir o número e as velocidades.",
+    "Furo feito com uma fresa escolhida no botão usa essa fresa no G-code (o ⚙ especial continua valendo por cima). Os outros furos e cortes continuam iguais."
+   ]
+  },
   {
    "tela": "2026-12-15.2",
    "plugin": "2026-12-15.2",

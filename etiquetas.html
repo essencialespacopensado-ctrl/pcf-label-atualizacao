@@ -416,7 +416,7 @@ td.fita input{width:auto;margin:0}
 </script>
 <script>
 const D = __DADOS__;
-const VERSAO = '2026-12-15.2';
+const VERSAO = '2026-12-15.3';
 const $ = id => document.getElementById(id);
 const ls = {
   get(k, d){ try{ const v = localStorage.getItem(k); return v ? JSON.parse(v) : d }catch(e){ return d } },
@@ -791,7 +791,8 @@ const LADOS = {fora: 'por fora', dentro: 'por dentro', linha: 'na linha', bolsao
 function ladoDe(p){ if (p.lado) return p.lado; if (!p.dentro || p.tipo === 'peca') return 'fora'; return p.tipo === 'furo' ? 'dentro' : p.tipo === 'usinagem' ? 'linha' : p.tipo === 'rebaixo' ? 'bolsao' : 'dentro' }
 // passadas: a peça com passadas próprias (mais de 1) mantém a dela; as outras seguem as passadas DESTE plano
 // ⚙ ESPECIAL: este contorno (peça ou furo) com fresa, passagens e profundidade próprias; sem especial vale o padrão (fresa de corte, T2 6 mm)
-const feDe = (p, fe0) => (p && p.espc && p.espT) ? ferr(p.espT) : fe0;
+// Furação do fundo (PCF Ferramentas): o furo vem com a fresa escolhida lá (ferrT); ⚙ especial ainda vale por cima
+const feDe = (p, fe0) => (p && p.espc && p.espT) ? ferr(p.espT) : (p && +p.ferrT && cfg.mag.some(x => +x.t === +p.ferrT)) ? ferr(p.ferrT) : fe0;
 const profEsp = p => (p && p.espc && +p.espProf > 0) ? +p.espProf : 0;   // 0 = atravessa a chapa
 const especialTxt = p => p && p.espc ? `⚙ especial: ${p.espT ? 'T' + ferr(p.espT).t + ' ' + ferr(p.espT).nome : 'fresa padrão'} · ${passesDe(p)}x · ${profEsp(p) ? 'prof. ' + fmt(profEsp(p)) + ' mm' : 'atravessa'}` : '';
 const passesDe = p => Math.max(1, Math.min(20, Math.round((+p.pas > 1 ? +p.pas : 0) || +PF.pas || +p.pas || 1)));
@@ -4299,6 +4300,24 @@ function gcOffset(pts, r, dir){
 }
 // percorre o contorno fechado com rampa: desce de zTopo até zFim nos primeiros GC.rampa mm, dá a volta inteira e repassa a rampa
 // Z de segurança: sempre 5,08 mm acima do TOPO da chapa (mesmo na 2ª passada, que começa lá no fundo)
+// BROCA (Furação do fundo): fura no ponto, descendo aos pouquinhos (pica-pau) e subindo para limpar o cavaco
+function gcFurarBroca(L, c, zTopo, zFim, fe){
+  const f4 = GC.f4, zs = zSegura(zTopo), pd = Math.max(1, +fe.pd || 5), pv = (+fe.p || 1500).toFixed(1), zAc = Math.max(zTopo, GC.topoChapa != null ? GC.topoChapa : zTopo) + 2;
+  L.push(`G0   Z${f4(zs)}`, `G0 X${f4(c[0])} Y${f4(c[1])}`, `G0   Z${f4(zAc)}`);
+  let z = zTopo;
+  while (z > zFim + 1e-6) { const zn = Math.max(zFim, z - pd); L.push(`G1   Z${f4(zn)} F${pv}`); z = zn; if (z > zFim + 1e-6) L.push(`G0   Z${f4(zAc)}`, `G0   Z${f4(z + 0.5)}`) }
+  L.push(`G0   Z${f4(zs)}`);
+}
+// broca do magazine para o furo: a de número igual; senão a broca de mesmo Ø; senão cadastra uma nova (avisa para conferir)
+function brocaDe(br, avisos){
+  const d = +br.d || 0;
+  let tl = br.t !== '' && br.t != null ? cfg.mag.find(x => +x.t === +br.t) : null;
+  if (!tl) tl = cfg.mag.find(x => /broca/i.test(String(x.nome)) && Math.abs(+x.d - d) < 0.05);
+  if (!tl) { const t = Math.max(10, ...cfg.mag.map(x => +x.t || 0)) + 1;
+    tl = {t, nome: `Broca ${fmt(d)}mm`, d, f: 3000, p: 1500, s: 12000, pd: 5, so: 5}; cfg.mag.push(tl); cfg.mag.sort((a, b) => +a.t - +b.t); try { salvar() } catch (e) {}
+    avisos.push(`Broca de Ø ${fmt(d)} mm cadastrada no magazine como T${t} (descida 1500, rotação 12000, 5 mm por vez): confira o número e as velocidades na configuração antes de cortar`) }
+  return tl;
+}
 const Z_SEG = 30.3;   // Z de segurança: 30 mm ACIMA da superfície real da chapa (topo nominal 18 + 0,3 + 30 = 48,3 a partir da mesa)
 const zSegura = z => Math.max(z, GC.topoChapa != null ? GC.topoChapa : z) + Z_SEG;
 function gcContorno(L, q, zTopo, zFim, fe){
@@ -4470,7 +4489,7 @@ function gerarGcodeDireto(){
     const ops = [];
     const reg = (n, tipo, lado, N, prof, fn) => { const a0 = L.length; fn(); let zmin = Infinity; for (let i = a0; i < L.length; i++) { const m = L[i].match(/Z(-?[\d.]+)/); if (m) zmin = Math.min(zmin, +m[1]) }
       ops.push({ordem: ops.length + 1, n, tipo, lado, N, prof, zEsperado: topo - prof, zmin: zmin === Infinity ? null : zmin, linhas: [a0 + 1, L.length]}) };
-    const usin = [], rebs = [], furos = [], peq = [], normais = [], noVazado = [], vazados = [], linhasF = [];
+    const usin = [], rebs = [], furos = [], peq = [], normais = [], noVazado = [], vazados = [], linhasF = [], brocasF = [];
     const maesC = c.itens.filter(it => it.mae);
     const furoComPeca = it => !it.mae && it.p.tipo === 'furo' && maesC.some(m => m.p !== paiDe(it.p) && m.q.every(([x, y]) => dentroPoly(x, y, it.q)));
     const vz = c.itens.filter(it => !it.mae && (it.p.tipo === 'vazado' || furoComPeca(it)));
@@ -4481,6 +4500,8 @@ function gerarGcodeDireto(){
       // ⚙ especial: fresa (e o raio dela no deslocamento) e profundidade só deste contorno
       const fp = feDe(p, fe), rp = fp.d / 2, pz = profEsp(p), zF = pz ? topo - pz : zFim;
       if (!it.mae && p.linha && it.ql && +p.fresaD > 0) { linhasF.push({a: it.ql[0], b: it.ql[1], d: +p.fresaD, N, passa: !!p.passa, prof: +p.prof, n: (paiDe(p) || p).n}); return }
+      // BROCA (Furação do fundo): furo no centro, com a broca; não fresa em volta
+      if (!it.mae && p.broca && p.tipo === 'furo' && it.q && it.q.length) { const k = it.q.length; brocasF.push({c: [it.q.reduce((a, b) => a + b[0], 0) / k, it.q.reduce((a, b) => a + b[1], 0) / k], br: p.broca, n: (paiDe(p) || p).n, prof: p.broca.passa === false && +p.broca.prof > 0 ? +p.broca.prof : 0}); return }
       if (!it.mae && p.tipo === 'vazado') { const q = gcOffset(it.q, rp, -1); if (q) vazados.push({q, N: p.espc ? N : 1, n: p.n, lado: 'dentro', fe: fp, zF}); else avisos.push(`${c.nome}: vazado da peça nº ${p.n} menor que a fresa`); return }
       if (!it.mae) {
         const lado = ladoDe(p); let prof = +p.prof;
@@ -4546,6 +4567,10 @@ function gerarGcodeDireto(){
       return usaPontes(o.q) ? reg(o.n, `${nmF(o, nome)} (com ${PT.qtd} pontes de ${fmt(PT.comp)} mm ${PT.inteira ? 'sem corte' : '× ' + fmt(PT.alt) + ' mm'})`, o.lado, o.N, passa, () => gcContornoNPontes(L, o.q, topo, zFim, f, o.N, PT))
                             : reg(o.n, nmF(o, nome), o.lado, o.N, passa, () => gcContornoN(L, o.q, topo, zFim, f, o.N)) };
     const corta = (o, nome) => { const f = usa(o), zf = o.zF != null ? o.zF : zFim; reg(o.n, nmF(o, nome), o.lado, o.N, topo - zf, () => gcContornoN(L, o.q, topo, zf, f, o.N)) };
+    if (brocasF.length) { const gr = [];
+      brocasF.forEach(o => { const tl = brocaDe(o.br, avisos); let g = gr.find(x => +x.tl.t === +tl.t); if (!g) gr.push(g = {tl, itens: []}); g.itens.push(o) });
+      gr.sort((a, b) => (+a.tl.t === +cur.t ? 0 : 1) - (+b.tl.t === +cur.t ? 0 : 1));
+      gr.forEach(g => { const f = usa({fe: g.tl}); g.itens.forEach(o => reg(o.n, `Furação com broca T${f.t} Ø${fmt(+f.d)}`, 'broca', 1, o.prof || passa, () => gcFurarBroca(L, o.c, topo, o.prof ? topo - o.prof : zFim, f))) }) }
     ord(furos).forEach(o => cortaMiolo(o, 'Furo / recorte'));
     ord(usin).forEach(o => { const f = usa(o); reg(o.n, nmF(o, o.tipo), o.lado, o.N, o.prof, () => gcContornoN(L, o.q, topo, topo - o.prof, f, o.N)) });
     const rebDes = [];
@@ -4560,7 +4585,8 @@ function gerarGcodeDireto(){
     const nomeArq = `${String(seq + 1).padStart(2, '0')} - ${String(osCli() || 'PCF').replace(/[\\/:*?"<>|]/g, '_')} - ${c.nome}${c.cor ? ' - ' + c.cor.replace(/[\\/:*?"<>|]/g, '_') : ''}.tap`;
     const Q = a => a.map(o => o.q);
     const des = [].concat(furos.map(o => ({q: o.q, n: o.n, t: 'furo'})), vazados.map(o => ({q: o.q, n: o.n, t: 'furo'})), peq.map(o => ({q: o.q, n: o.n, t: 'peq'})),
-      normais.map(o => ({q: o.q, n: o.n, t: 'corte'})), noVazado.map(o => ({q: o.q, n: o.n, t: 'corte'})), usin.map(o => ({q: o.q, n: o.n, t: 'usin'})), linhasF.map(o => ({q: [o.a, o.b], n: o.n, t: o.passa ? 'furo' : 'usin'})));
+      normais.map(o => ({q: o.q, n: o.n, t: 'corte'})), noVazado.map(o => ({q: o.q, n: o.n, t: 'corte'})), usin.map(o => ({q: o.q, n: o.n, t: 'usin'})), linhasF.map(o => ({q: [o.a, o.b], n: o.n, t: o.passa ? 'furo' : 'usin'})),
+      brocasF.map(o => ({q: [0, 1, 2, 3, 4, 5, 6, 7].map(k => [o.c[0] + (+o.br.d || 3) / 2 * Math.cos(k * Math.PI / 4), o.c[1] + (+o.br.d || 3) / 2 * Math.sin(k * Math.PI / 4)]), n: o.n, t: 'furo'})));
     arquivos.push({fi: ordem[seq], des, nome: nomeArq, txt: L.join(GC.nl) + GC.nl, chapa: c, furos: Q(furos).concat(Q(vazados)), peq: Q(peq), normais: Q(normais).concat(Q(noVazado)), usin: Q(usin), rebs: rebDes, topo, fe, ops, espReal: espP(m0)});
   });
   return {arquivos, avisos, fe};
