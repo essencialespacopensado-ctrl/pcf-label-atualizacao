@@ -1,7 +1,8 @@
 {
-  "versao": "3.6.63",
+  "versao": "3.6.64",
   "rbz": "PCF_Ferramentas.rbz",
   "novidades": [
+    "🪵 Painel Auto: o meio do vão agora é medido pelo espaço que você vê entre as peças (lateral a lateral, ou até a divisória que existe). Antes ele usava a caixa do vão do Dinabox, que podia estar dividida em duas (sobra de divisória apagada) e a divisória ia para perto da lateral esquerda. Altura e profundidade continuam as do vão.",
     "🪵 Painel Auto: depois do ⬆ Atualizar, a janela aberta do Painel Auto é reaberta sozinha no mesmo lugar, e o título também mostra a versão nova (antes só a linha de baixo mudava).",
     "🪵 Painel Auto: num módulo do Dinabox, a divisória agora sai da caixa do vão onde está o mouse: altura e profundidade do vão e posição no meio dele (ou dividindo por igual com \"Quantas divisórias\"). Antes ela era medida por raios, que podiam parar numa linha guia ou peça de dentro e deixar a divisória fina e para fora do módulo.",
     "⬆ Botão Atualizar: agora dá para clicar sempre. Ele fica marcado (aceso) quando tem versão nova; se não estiver marcado, o clique procura atualização na hora, em vez de ficar apagado esperando a busca automática de cada minuto. Vale depois de reabrir o SketchUp.",
